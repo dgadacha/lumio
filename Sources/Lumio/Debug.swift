@@ -214,6 +214,19 @@ enum DebugDriver {
                     let started = Date()
                     await state.playLocal(path: episode.path)
                     log("localplay: lecture=\(state.playing?.video.title ?? "aucune") détail=\(state.playing?.detailLine ?? "") préparé en \(String(format: "%.1f", Date().timeIntervalSince(started))) s sous-titres=\(state.playing?.subtitles.map(\.label) ?? []) suivant=\(state.playing?.nextLocalPath != nil) erreur=\(state.streamError ?? "aucune")")
+                case "fullscreen":
+                    NSApp.activate(ignoringOtherApps: true)
+                    NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) })?.toggleFullScreen(nil)
+                case "visible":
+                    let window = NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) })
+                    log("visible \(argument): active=\(NSApp.isActive) espaceActif=\(window?.isOnActiveSpace ?? false) occlusion=\(window?.occlusionState.contains(.visible) ?? false) pleinÉcran=\(window?.styleMask.contains(.fullScreen) ?? false)")
+                case "playfile":
+                    // playfile <chemin> : lit un fichier quelconque (vidéo d'essai), sans passer par le catalogue.
+                    await state.playLocal(path: argument)
+                    log("playfile: lecture=\(state.playing?.video.title ?? "aucune") erreur=\(state.streamError ?? "aucune")")
+                case "fluid":
+                    // fluid <secondes> : mesure la cadence réellement affichée au centre de la fenêtre.
+                    log("fluid \(argument): \(await fluidity(seconds: Double(argument) ?? 6))")
                 case "panel":
                     playerSetPanel(argument)
                 case "hover":
@@ -374,6 +387,46 @@ enum DebugDriver {
                 }
             }
             log("fin")
+        }
+    }
+
+    /// Capture en boucle un carré au centre de la fenêtre et repère chaque changement d'image :
+    /// donne le nombre d'images distinctes affichées et les trous entre deux images.
+    private static func fluidity(seconds: Double) async -> String {
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil && !($0 is NSPanel) }),
+              let primary = NSScreen.screens.first else { return "pas de fenêtre" }
+        typealias CaptureFn = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return "API absente" }
+        let capture = unsafeBitCast(symbol, to: CaptureFn.self)
+        let frame = window.frame
+        let rect = CGRect(x: frame.midX - 100, y: primary.frame.height - frame.midY - 100, width: 200, height: 200)
+        let number = UInt32(window.windowNumber)
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let start = Date()
+                var last: Int?
+                var lastChange = 0.0
+                var gaps: [Double] = []
+                var samples = 0
+                while Date().timeIntervalSince(start) < seconds {
+                    guard let image = capture(rect, 8, number, 16)?.takeRetainedValue(),
+                          let data = image.dataProvider?.data as Data? else { continue }
+                    samples += 1
+                    let hash = data.hashValue
+                    let now = Date().timeIntervalSince(start)
+                    if hash != last {
+                        if last != nil { gaps.append(now - lastChange) }
+                        last = hash
+                        lastChange = now
+                    }
+                    usleep(4000)
+                }
+                let long = gaps.filter { $0 > 0.12 }
+                let sorted = gaps.sorted()
+                let median = sorted.isEmpty ? 0 : sorted[sorted.count / 2]
+                let text = "captures=\(samples) images=\(gaps.count) médiane=\(Int(median * 1000))ms max=\(Int((sorted.last ?? 0) * 1000))ms trous>120ms=\(long.count) [\(long.prefix(12).map { String(Int($0 * 1000)) }.joined(separator: ","))]"
+                continuation.resume(returning: text)
+            }
         }
     }
 

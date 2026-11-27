@@ -29,6 +29,9 @@ struct LumioApp: App {
 struct RootView: View {
     @EnvironmentObject var state: AppState
 
+    /// Le lecteur occupe toute la fenêtre (il est ouvert, et pas en mode réduit).
+    private var playerCovers: Bool { state.playing != nil && !state.playerMinimized }
+
     var body: some View {
         ZStack(alignment: .top) {
             Theme.bg.ignoresSafeArea()
@@ -51,7 +54,12 @@ struct RootView: View {
             }
             .ignoresSafeArea()
 
+            // Sous le lecteur, la barre du haut est rendue invisible : laissée telle quelle, son champ de
+            // recherche (une vue AppKit) empêche macOS de rafraîchir la vidéo à sa cadence en plein écran,
+            // et l'image se fige par à-coups. Elle reste en place, donc son état est conservé.
             TopBar()
+                .opacity(playerCovers ? 0 : 1)
+                .allowsHitTesting(!playerCovers)
 
             if let item = state.localSeries.map(LocalItem.series) ?? state.localMovie.map(LocalItem.movie) {
                 LocalDetailOverlay(item: item)
