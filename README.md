@@ -231,7 +231,15 @@ pour les téléchargements.
 | `LocalViews.swift` | Onglet Films et séries, fiche d'une série ou d'un film |
 | `Player.swift` | Lecteur, pour un fichier local comme pour un flux |
 | `Settings.swift` | Réglages |
-| `Debug.swift` | Pilote de test, inactif sans la variable `LUMIO_DEBUG` |
+| `Debug.swift` | Pilote de test, inactif sans la variable `LUMIO_DEBUG` ; sait mesurer la cadence d'image réellement affichée |
+
+Deux précautions gardent la lecture fluide :
+
+- La vidéo n'a qu'une sortie à la fois. Le grand lecteur se débranche quand la petite fenêtre du
+  lecteur réduit prend le relais, et inversement.
+- La barre du haut de l'app est rendue invisible tant que le lecteur occupe la fenêtre. Laissée
+  active dessous, elle empêchait macOS de rafraîchir la vidéo à sa cadence en plein écran, et
+  l'image se figeait par à-coups (environ 20 images par seconde au lieu de 25).
 
 L'icône est dessinée par `scripts/make-icon.swift`.
 
