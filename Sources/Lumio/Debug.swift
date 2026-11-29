@@ -56,6 +56,17 @@ enum DebugDriver {
                 case "detail":
                     state.detail = argument == "featured" ? state.featured : state.results.first
                     log("detail: \(state.detail?.title ?? "aucune")")
+                case "channel":
+                    // Ouvre la page de la chaîne de la fiche ouverte, comme un clic sur son nom.
+                    if let video = state.detail, let id = video.channelID, let name = video.channel {
+                        state.openChannel(id: id, name: name)
+                        try? await Task.sleep(nanoseconds: 500_000_000)
+                        let key = "abo-\(id)"
+                        while state.categoryLoading.contains(key) { try? await Task.sleep(nanoseconds: 300_000_000) }
+                        log("channel: \(name) — onglet=\(state.tab) fiche=\(state.detail == nil ? "fermée" : "ouverte") vidéos=\(state.categoryRows[key]?.first?.items.count ?? 0) erreur=\(state.categoryErrors[key] ?? "aucune")")
+                    } else {
+                        log("channel: pas d'identifiant de chaîne sur la fiche")
+                    }
                 case "closedetail":
                     state.detail = nil
                 case "download":

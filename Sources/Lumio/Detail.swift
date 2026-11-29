@@ -171,7 +171,19 @@ struct DetailOverlay: View {
                 Text(Fmt.views(summary.viewCount)).foregroundStyle(Theme.dim)
                 Spacer()
                 if let channel = summary.channel {
-                    Text(channel).fontWeight(.semibold)
+                    if let channelID = summary.channelID {
+                        Button { state.openChannel(id: channelID, name: channel) } label: {
+                            HStack(spacing: 4) {
+                                Text(channel).fontWeight(.semibold)
+                                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.dim)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Voir la chaîne")
+                    } else {
+                        Text(channel).fontWeight(.semibold)
+                    }
                     if let channelID = summary.channelID {
                         let following = subscriptions.isFollowing(channelID)
                         Button(following ? "Abonné" : "S'abonner") { subscriptions.toggle(id: channelID, name: channel) }

@@ -16,6 +16,9 @@ struct Category: Identifiable, Hashable {
     let hue: Double
     let isChannel: Bool
     let rows: [Row]
+    /// Identifiant YouTube de la chaîne, quand la page est celle d'une chaîne ouverte depuis une vidéo
+    /// ou depuis les abonnements : il permet de s'y abonner depuis son en-tête.
+    var channelID: String? = nil
 
     var gradient: LinearGradient {
         LinearGradient(
@@ -134,11 +137,12 @@ struct Category: Identifiable, Hashable {
 
     static let all = themes + channels
 
-    /// Page d'une chaîne suivie par l'utilisateur ; la teinte découle de son identifiant, donc reste stable.
+    /// Page d'une chaîne YouTube quelconque, suivie ou non ; la teinte découle de son identifiant, donc reste stable.
     static func followed(_ channel: FollowedChannel) -> Category {
         let hue = Double(channel.id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) % 360 }) / 360
-        return Category(id: "abo-\(channel.id)", name: channel.name, tagline: "Chaîne suivie", symbol: "person.crop.rectangle.stack.fill",
-                        hue: hue, isChannel: true, rows: [Row(title: "Dernières vidéos", query: channel.videosURL)])
+        return Category(id: "abo-\(channel.id)", name: channel.name, tagline: "Chaîne YouTube", symbol: "person.crop.rectangle.stack.fill",
+                        hue: hue, isChannel: true, rows: [Row(title: "Dernières vidéos", query: channel.videosURL)],
+                        channelID: channel.id)
     }
 }
 
@@ -230,6 +234,7 @@ struct CategoryView: View {
     let category: Category
     @EnvironmentObject var state: AppState
     @EnvironmentObject var library: Library
+    @EnvironmentObject var subscriptions: Subscriptions
 
     var body: some View {
         let factory = CardFactory(state: state, library: library)
@@ -293,9 +298,20 @@ struct CategoryView: View {
                 Text(category.name)
                     .font(.system(size: 46, weight: .heavy))
                     .shadow(color: .black.opacity(0.5), radius: 10, y: 2)
-                Text(category.tagline)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.85))
+                HStack(spacing: 14) {
+                    Text(category.tagline)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                    if let channelID = category.channelID {
+                        let following = subscriptions.isFollowing(channelID)
+                        Button(following ? "Abonné" : "S'abonner") { subscriptions.toggle(id: channelID, name: category.name) }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .bold))
+                            .padding(.horizontal, 12).padding(.vertical, 5)
+                            .foregroundStyle(following ? Color.white : Color.black)
+                            .background(following ? Color.white.opacity(0.16) : Color.white, in: Capsule())
+                    }
+                }
             }
             .padding(.horizontal, 48)
             .padding(.bottom, 30)

@@ -32,6 +32,7 @@ struct VideoContextMenu: View {
                   systemImage: watchLater.contains(video.id) ? "bookmark.slash" : "bookmark")
         }
         if let channelID = video.channelID, let name = video.channel {
+            Button { state.openChannel(id: channelID, name: name) } label: { Label("Voir la chaîne \(name)", systemImage: "person.crop.rectangle.stack") }
             Button { subscriptions.toggle(id: channelID, name: name) } label: {
                 Label(subscriptions.isFollowing(channelID) ? "Se désabonner de \(name)" : "S'abonner à \(name)",
                       systemImage: subscriptions.isFollowing(channelID) ? "person.badge.minus" : "person.badge.plus")

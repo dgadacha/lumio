@@ -744,6 +744,12 @@ final class AppState: ObservableObject {
         self.category = category
     }
 
+    /// Ouvre la page d'une chaîne YouTube, depuis une vidéo : la fiche ouverte se referme.
+    func openChannel(id: String, name: String) {
+        detail = nil
+        open(Category.followed(FollowedChannel(id: id, name: name)))
+    }
+
     /// Charge les rangées d'une catégorie : cache disque de 6 h, sinon recherches en parallèle.
     func loadCategory(_ category: Category, force: Bool) async {
         guard !categoryLoading.contains(category.id) else { return }
