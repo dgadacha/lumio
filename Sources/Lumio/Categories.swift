@@ -162,7 +162,7 @@ struct CategoriesView: View {
                             CategoryTile(category: Category.followed(channel)) { state.open(Category.followed(channel)) }
                                 .contextMenu {
                                     Button("Se désabonner de \(channel.name)") {
-                                        subscriptions.toggle(id: channel.id, name: channel.name)
+                                        state.toggleFollow(id: channel.id, name: channel.name)
                                     }
                                 }
                         }
@@ -218,6 +218,7 @@ struct CategoryTile: View {
             }
             .frame(height: 118)
             .clipShape(RoundedRectangle(cornerRadius: 8))
+            .keyFocusable(radius: 8, activate: action)
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(hover ? 0.6 : 0), lineWidth: 2))
             .contentShape(RoundedRectangle(cornerRadius: 8))
         }
@@ -257,13 +258,12 @@ struct CategoryView: View {
                     }
                 }
 
-                if loading {
-                    HStack(spacing: 10) {
-                        ProgressView().controlSize(.small)
-                        Text("Chargement de la catégorie…").foregroundStyle(Theme.dim)
+                if loading, rows.isEmpty {
+                    if category.rows.count == 1 {
+                        SkeletonGrid().padding(.horizontal, 48)
+                    } else {
+                        ForEach(0..<3, id: \.self) { _ in SkeletonShelf() }
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 30)
                 } else if rows.isEmpty, let error = state.categoryErrors[category.id] {
                     // Seulement après un échec réel : avant le premier chargement, la page reste vide.
                     EmptyState(symbol: "wifi.slash", title: "Catégorie indisponible",
@@ -272,39 +272,59 @@ struct CategoryView: View {
                 }
             }
             .padding(.bottom, 60)
+            .scrollMemory("cat-\(category.id)")
         }
         .task { await state.loadCategory(category, force: false) }
     }
 
     private var header: some View {
-        ZStack(alignment: .bottomLeading) {
+        let art = state.channelArt[category.id]
+        return ZStack(alignment: .bottomLeading) {
             category.gradient
-            Image(systemName: category.symbol)
-                .font(.system(size: 250, weight: .bold))
-                .foregroundStyle(.white.opacity(0.13))
-                .rotationEffect(.degrees(-12))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                .offset(x: -40, y: 30)
+            if let banner = art?.banner.flatMap(URL.init(string:)) {
+                // Bannière de la chaîne ; le dégradé reste dessous tant qu'elle n'est pas chargée.
+                RemoteImage(urls: [banner], placeholder: .clear)
+                Color.black.opacity(0.25)
+            } else {
+                Image(systemName: category.symbol)
+                    .font(.system(size: 250, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.13))
+                    .rotationEffect(.degrees(-12))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .offset(x: -40, y: 30)
+            }
             LinearGradient(colors: [.clear, Theme.bg.opacity(0.55), Theme.bg], startPoint: .center, endPoint: .bottom)
 
             VStack(alignment: .leading, spacing: 10) {
-                Button { state.category = nil } label: {
-                    Label("Catégories", systemImage: "chevron.left")
+                // Retour à la page d'où l'on vient (recherche, accueil…), sinon à la liste des catégories.
+                Button { if state.canGoBack { state.goBack() } else { state.category = nil } } label: {
+                    Label(state.canGoBack ? "Retour" : "Catégories", systemImage: "chevron.left")
                         .font(.system(size: 12.5, weight: .bold))
                         .foregroundStyle(.white.opacity(0.85))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                Text(category.name)
-                    .font(.system(size: 46, weight: .heavy))
-                    .shadow(color: .black.opacity(0.5), radius: 10, y: 2)
+                HStack(spacing: 18) {
+                    if let avatar = art?.avatar.flatMap(URL.init(string:)) {
+                        Color.clear.frame(width: 84, height: 84)
+                            .overlay(RemoteImage(urls: [avatar], placeholder: .clear))
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1.5))
+                            .shadow(color: .black.opacity(0.5), radius: 10, y: 3)
+                    }
+                    Text(category.name)
+                        .font(.system(size: 46, weight: .heavy))
+                        .lineLimit(2)
+                        .shadow(color: .black.opacity(0.6), radius: 10, y: 2)
+                }
                 HStack(spacing: 14) {
-                    Text(category.tagline)
+                    Text([category.tagline, art?.followers.map { Fmt.views($0).replacingOccurrences(of: " vues", with: " abonnés") }]
+                        .compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(.white.opacity(0.85))
                     if let channelID = category.channelID {
                         let following = subscriptions.isFollowing(channelID)
-                        Button(following ? "Abonné" : "S'abonner") { subscriptions.toggle(id: channelID, name: category.name) }
+                        Button(following ? "Abonné" : "S'abonner") { state.toggleFollow(id: channelID, name: category.name) }
                             .buttonStyle(.plain)
                             .font(.system(size: 12, weight: .bold))
                             .padding(.horizontal, 12).padding(.vertical, 5)

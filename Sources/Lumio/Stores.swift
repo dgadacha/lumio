@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import Combine
 
 // MARK: - Bibliothèque hors ligne
 
@@ -45,10 +46,32 @@ final class Library: ObservableObject {
     /// Téléchargements vus jusqu'au bout.
     var watchedItems: [LibraryItem] { items.filter { $0.watched == true } }
 
+    /// Ce qu'il faut pour annuler une suppression : l'entrée, sa place, et où le dossier est parti.
+    struct Removed {
+        let item: LibraryItem
+        let index: Int
+        let trashed: URL?
+    }
+
     /// Met le dossier à la corbeille (récupérable) et retire l'entrée.
-    func remove(_ item: LibraryItem) {
-        try? FileManager.default.trashItem(at: item.folderURL, resultingItemURL: nil)
-        items.removeAll { $0.id == item.id }
+    @discardableResult
+    func remove(_ item: LibraryItem) -> Removed? {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return nil }
+        var trashed: NSURL?
+        try? FileManager.default.trashItem(at: item.folderURL, resultingItemURL: &trashed)
+        items.remove(at: index)
+        save()
+        return Removed(item: item, index: index, trashed: trashed as URL?)
+    }
+
+    /// Annule une suppression : le dossier quitte la corbeille et l'entrée reprend sa place.
+    func restore(_ removed: Removed) {
+        guard !items.contains(where: { $0.id == removed.item.id }) else { return }
+        if let trashed = removed.trashed, !FileManager.default.fileExists(atPath: removed.item.folderURL.path) {
+            try? FileManager.default.moveItem(at: trashed, to: removed.item.folderURL)
+        }
+        guard FileManager.default.fileExists(atPath: removed.item.mediaURL.path) else { return }
+        items.insert(removed.item, at: min(removed.index, items.count))
         save()
     }
 
@@ -78,12 +101,25 @@ struct HistoryEntry: Codable, Identifiable, Hashable {
 @MainActor
 final class WatchHistory: ObservableObject {
     @Published private(set) var entries: [HistoryEntry] = []
+    /// Vidéos vues jusqu'au bout. Tenu à part de l'historique, qui ne garde que les cent dernières.
+    @Published private(set) var watched: Set<String> = []
     private let file = Paths.support.appendingPathComponent("history.json")
+    private let watchedFile = Paths.support.appendingPathComponent("watched.json")
 
     init() {
+        if let data = try? Data(contentsOf: watchedFile), let decoded = try? JSONDecoder().decode([String].self, from: data) {
+            watched = Set(decoded)
+        }
         guard let data = try? Data(contentsOf: file),
               let decoded = try? JSONDecoder().decode([HistoryEntry].self, from: data) else { return }
         entries = decoded
+    }
+
+    func setWatched(_ videoID: String, _ value: Bool) {
+        guard watched.contains(videoID) != value else { return }
+        if value { watched.insert(videoID) } else { watched.remove(videoID) }
+        guard ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil else { return }
+        if let data = try? JSONEncoder().encode(watched.sorted()) { try? data.write(to: watchedFile, options: .atomic) }
     }
 
     private func save() {
@@ -101,7 +137,9 @@ final class WatchHistory: ObservableObject {
         if video.duration == nil, duration > 0 { video.duration = duration }
         let total = video.duration ?? 0
         // Une vidéo vue jusqu'au bout repart du début la fois suivante.
-        let kept = total > 0 && position > total * 0.96 ? 0 : position
+        let finished = total > 0 && position > total * 0.96
+        let kept = finished ? 0 : position
+        if finished { setWatched(video.id, true) }
         entries.removeAll { $0.video.id == video.id }
         entries.insert(HistoryEntry(video: video, position: kept, date: Date()), at: 0)
         entries = Array(entries.prefix(100))
@@ -111,6 +149,7 @@ final class WatchHistory: ObservableObject {
     func clear() {
         entries = []
         save()
+        for id in watched { setWatched(id, false) }
     }
 }
 
@@ -398,7 +437,32 @@ final class AppState: ObservableObject {
     @Published var searchedQuery = ""
 
     @Published var detail: VideoSummary?
-    @Published var playing: PlayableMedia?
+    @Published var playing: PlayableMedia? {
+        didSet { if playing != nil { HoverPreview.shared.stopAll() } }
+    }
+
+    // Navigation : pages précédentes et suivantes, palette de commandes, message bref.
+    @Published var canGoBack = false
+    @Published var canGoForward = false
+    var backStack: [Route] = []
+    var forwardStack: [Route] = []
+    var settledRoute = Route()
+    var restoringRoute = false
+    var routeWatch: AnyCancellable?
+    @Published var paletteOpen = false
+    @Published var toast: Toast?
+    /// Incrémenté pour demander le focus du champ de recherche.
+    @Published var searchFocusRequest = 0
+    /// Visuels des chaînes (avatar, bannière), par identifiant de page.
+    @Published var channelArt: [String: ChannelArt] = [:]
+    /// Ordre et masquage des rangées de l'accueil, choisis par l'utilisateur.
+    @Published var homeOrder: [String] = UserDefaults.standard.stringArray(forKey: "homeOrder") ?? [] {
+        didSet { if ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil { UserDefaults.standard.set(homeOrder, forKey: "homeOrder") } }
+    }
+    @Published var homeHidden: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "homeHidden") ?? []) {
+        didSet { if ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil { UserDefaults.standard.set(homeHidden.sorted(), forKey: "homeHidden") } }
+    }
+    @Published var editingHome = false
     /// Vrai quand la vidéo joue dans la petite fenêtre flottante : le lecteur reste vivant mais invisible,
     /// et la fenêtre principale redevient utilisable.
     @Published var playerMinimized = false
@@ -460,6 +524,9 @@ final class AppState: ObservableObject {
     let artwork = ArtworkLibrary()
     private let aiCacheFile = Paths.support.appendingPathComponent("suggestions.json")
     private var detailCache: [String: VideoDetail] = [:]
+    private var detailTasks: [String: Task<VideoDetail, Error>] = [:]
+    private var detailProcesses: [String: Process] = [:]
+    private var artLoading: Set<String> = []
     private var searchToken = 0
     private let homeCache = Paths.support.appendingPathComponent("home.json")
 
@@ -495,6 +562,8 @@ final class AppState: ObservableObject {
         }
         scheduleEngineChecks()
         loadCachedSuggestions()
+        startRouteTracking()
+        KeyRouter.shared.install(self)
         DebugDriver.startIfRequested(self)
     }
 
@@ -663,10 +732,26 @@ final class AppState: ObservableObject {
             let resume = history.entry(for: video.id)?.position ?? 0
             detail = nil
             if playerMinimized, playing != nil { pendingMini = true }
-            playing = PlayableMedia(stream: loaded, url: url, startPosition: resume)
+            playing = PlayableMedia(stream: loaded, url: url, startPosition: resume, upNext: nextVideo(after: video))
         } catch {
             streamError = error.localizedDescription
         }
+    }
+
+    /// Vidéo qui suit celle-ci dans la liste où l'utilisateur l'a trouvée : c'est elle que le lecteur
+    /// propose d'enchaîner. La page ouverte passe d'abord, puis les listes de l'accueil.
+    func nextVideo(after video: VideoSummary) -> VideoSummary? {
+        var lists: [[VideoSummary]] = [watchLater.videos]
+        if tab == .search { lists.append(results) }
+        if tab == .categories, let category { lists += (categoryRows[category.id] ?? []).map(\.items) }
+        lists.append(subscriptions.feed)
+        lists += aiRows.map(\.items)
+        lists += rows.map(\.items)
+        lists.append(results)
+        for list in lists {
+            if let index = list.firstIndex(where: { $0.id == video.id }), index + 1 < list.count { return list[index + 1] }
+        }
+        return nil
     }
 
     // MARK: Films et séries du disque
@@ -727,6 +812,7 @@ final class AppState: ObservableObject {
         struct Entry: Codable {
             let date: Date
             let rows: [HomeRow]
+            var art: ChannelArt? = nil
         }
     }
 
@@ -755,7 +841,10 @@ final class AppState: ObservableObject {
         guard !categoryLoading.contains(category.id) else { return }
         let cached = readCategoryCache().entries[category.id]
         if let cached, categoryRows[category.id] == nil { categoryRows[category.id] = cached.rows }
-        if !force, let cached, Date().timeIntervalSince(cached.date) < 6 * 3600, !cached.rows.isEmpty { return }
+        if let art = cached?.art, channelArt[category.id] == nil { channelArt[category.id] = art }
+        // Une page de chaîne mise en cache avant l'arrivée des visuels est rechargée une fois pour les obtenir.
+        let missingArt = category.isChannel && channelArt[category.id] == nil && cached?.art == nil
+        if !force, !missingArt, let cached, Date().timeIntervalSince(cached.date) < 6 * 3600, !cached.rows.isEmpty { return }
         guard engine.path != nil else {
             if categoryRows[category.id] == nil { categoryErrors[category.id] = EngineError.missing.localizedDescription }
             return
@@ -765,18 +854,21 @@ final class AppState: ObservableObject {
         let limit = category.rows.count == 1 ? 36 : 18
         var loaded: [Int: HomeRow] = [:]
         var firstError: String?
-        await withTaskGroup(of: (Int, HomeRow?, String?).self) { group in
+        let wantsArt = category.isChannel
+        await withTaskGroup(of: (Int, HomeRow?, String?, ChannelArt?).self) { group in
             for (index, row) in category.rows.enumerated() {
                 group.addTask {
                     do {
-                        let items = try await Engine.search(row.query, limit: limit)
-                        return (index, HomeRow(title: row.title, query: row.query, items: items), nil)
+                        let listed = try await Engine.list(row.query, limit: limit)
+                        return (index, HomeRow(title: row.title, query: row.query, items: listed.videos), nil,
+                                wantsArt && index == 0 ? listed.art : nil)
                     } catch {
-                        return (index, nil, error.localizedDescription)
+                        return (index, nil, error.localizedDescription, nil)
                     }
                 }
             }
-            for await (index, row, error) in group {
+            for await (index, row, error, art) in group {
+                if let art { channelArt[category.id] = art }
                 if let row, !row.items.isEmpty {
                     loaded[index] = row
                     categoryRows[category.id] = loaded.keys.sorted().compactMap { loaded[$0] }
@@ -785,6 +877,8 @@ final class AppState: ObservableObject {
             }
         }
         categoryLoading.remove(category.id)
+        // Chaîne sans visuel trouvé : on le note, pour ne pas la recharger à chaque ouverture.
+        if wantsArt, !loaded.isEmpty, channelArt[category.id] == nil { channelArt[category.id] = ChannelArt() }
         guard !loaded.isEmpty else {
             if categoryRows[category.id] == nil { categoryErrors[category.id] = firstError ?? "Aucune vidéo trouvée." }
             return
@@ -792,7 +886,7 @@ final class AppState: ObservableObject {
         // Sous le pilote de test, le cache des catégories de l'utilisateur n'est pas réécrit.
         guard ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil else { return }
         var cache = readCategoryCache()
-        cache.entries[category.id] = .init(date: Date(), rows: categoryRows[category.id] ?? [])
+        cache.entries[category.id] = .init(date: Date(), rows: categoryRows[category.id] ?? [], art: channelArt[category.id])
         if let data = try? JSONEncoder().encode(cache) { try? data.write(to: categoryCacheFile, options: .atomic) }
     }
 
@@ -891,7 +985,10 @@ final class AppState: ObservableObject {
         searchedQuery = text
         searchToken += 1
         let token = searchToken
-        if !text.hasPrefix("http") {
+        // Lancée, la recherche rend le clavier : les flèches parcourent alors les résultats.
+        FocusNav.mainWindow?.makeFirstResponder(nil)
+        // Sous le pilote de test, les recherches récentes de l'utilisateur ne sont pas touchées.
+        if !text.hasPrefix("http"), ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil {
             var recent = recentSearches.filter { $0.caseInsensitiveCompare(text) != .orderedSame }
             recent.insert(text, at: 0)
             UserDefaults.standard.set(Array(recent.prefix(8)), forKey: "recentSearches")
@@ -917,9 +1014,49 @@ final class AppState: ObservableObject {
     func loadDetail(_ video: VideoSummary) async throws -> VideoDetail {
         // Les liens de flux expirent : au-delà de trois heures, on redemande la fiche.
         if let cached = detailCache[video.id], Date().timeIntervalSince(cached.fetchedAt) < 3 * 3600 { return cached }
-        let detail = try await Engine.detail(for: video)
-        detailCache[video.id] = detail
+        // Une seule analyse par vidéo à la fois : la fiche, l'aperçu au survol et le lecteur se la partagent.
+        if let running = detailTasks[video.id] { return try await running.value }
+        let id = video.id
+        let task = Task { [weak self] in
+            try await Engine.detail(for: video) { process in
+                DispatchQueue.main.async { self?.detailProcesses[id] = process }
+            }
+        }
+        detailTasks[id] = task
+        defer {
+            detailTasks[id] = nil
+            detailProcesses[id] = nil
+        }
+        let detail = try await task.value
+        detailCache[id] = detail
         return detail
+    }
+
+    /// Fiche déjà analysée et encore valable, sans rien lancer.
+    func cachedDetail(_ videoID: String) -> VideoDetail? {
+        detailCache[videoID].flatMap { Date().timeIntervalSince($0.fetchedAt) < 3 * 3600 ? $0 : nil }
+    }
+
+    /// Abandonne l'analyse en cours d'une vidéo, sauf si sa fiche ou son lecteur l'attendent.
+    func cancelDetail(_ videoID: String) {
+        guard detail?.id != videoID, streamLoading != videoID else { return }
+        detailProcesses[videoID]?.terminate()
+    }
+
+    /// Avatar et nombre d'abonnés d'une chaîne, pour le lecteur. Une requête légère, faite une fois.
+    func loadChannelArt(id: String) async {
+        let key = "abo-\(id)"
+        guard channelArt[key] == nil, engine.path != nil, !artLoading.contains(id) else { return }
+        artLoading.insert(id)
+        defer { artLoading.remove(id) }
+        guard let listed = try? await Engine.list("https://www.youtube.com/channel/\(id)/videos", limit: 1) else { return }
+        if channelArt[key] == nil { channelArt[key] = listed.art ?? ChannelArt() }
+    }
+
+    func cancelSearch() {
+        searchToken += 1
+        searching = false
+        searchError = nil
     }
 
     func play(_ item: LibraryItem) {

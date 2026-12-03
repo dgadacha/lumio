@@ -11,6 +11,10 @@ struct CardData: Identifiable {
     var badge: String? = nil
     var progress: Double? = nil
     var hoverSymbol = "info.circle.fill"
+    /// Vue jusqu'au bout.
+    var watched = false
+    /// Ce que fait la barre d'espace sur la carte sélectionnée au clavier (à défaut, comme Entrée).
+    var play: (() -> Void)? = nil
     /// Vidéo YouTube représentée, pour le menu contextuel (plus tard, abonnement).
     var video: VideoSummary? = nil
     let action: () -> Void
@@ -24,16 +28,21 @@ struct VideoContextMenu: View {
     let state: AppState
     @ObservedObject var watchLater: WatchLater
     @ObservedObject var subscriptions: Subscriptions
+    @ObservedObject var history: WatchHistory
 
     var body: some View {
         Button { Task { await state.watch(video) } } label: { Label("Regarder", systemImage: "play") }
-        Button { watchLater.toggle(video) } label: {
+        Button { history.setWatched(video.id, !history.watched.contains(video.id)) } label: {
+            Label(history.watched.contains(video.id) ? "Marquer comme non vue" : "Marquer comme vue",
+                  systemImage: history.watched.contains(video.id) ? "eye.slash" : "eye")
+        }
+        Button { state.toggleLater(video) } label: {
             Label(watchLater.contains(video.id) ? "Retirer de « À regarder plus tard »" : "À regarder plus tard",
                   systemImage: watchLater.contains(video.id) ? "bookmark.slash" : "bookmark")
         }
         if let channelID = video.channelID, let name = video.channel {
             Button { state.openChannel(id: channelID, name: name) } label: { Label("Voir la chaîne \(name)", systemImage: "person.crop.rectangle.stack") }
-            Button { subscriptions.toggle(id: channelID, name: name) } label: {
+            Button { state.toggleFollow(id: channelID, name: name) } label: {
                 Label(subscriptions.isFollowing(channelID) ? "Se désabonner de \(name)" : "S'abonner à \(name)",
                       systemImage: subscriptions.isFollowing(channelID) ? "person.badge.minus" : "person.badge.plus")
             }
@@ -47,83 +56,198 @@ struct VideoCard: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var watchLater: WatchLater
     @EnvironmentObject var subscriptions: Subscriptions
+    @EnvironmentObject var history: WatchHistory
+    @ObservedObject private var preview = HoverPreview.shared
     @State private var hover = false
+    /// Vrai après un court survol : les actions apparaissent et l'aperçu vidéo démarre.
+    @State private var expanded = false
+    @State private var expandTask: Task<Void, Never>?
+    @State private var key = UUID()
+
+    private var previewing: Bool { preview.activeKey == key && preview.playing }
 
     var body: some View {
-        Button(action: data.action) {
-            VStack(alignment: .leading, spacing: 9) {
-                Color.clear
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay(RemoteImage(urls: data.images))
-                    .overlay(Color.black.opacity(hover ? 0.28 : 0))
-                    .overlay {
-                        Image(systemName: data.hoverSymbol)
-                            .font(.system(size: 38))
-                            .foregroundStyle(.white)
-                            .shadow(radius: 8)
-                            .opacity(hover ? 1 : 0)
-                    }
-                    .overlay(alignment: .bottomTrailing) {
-                        if let duration = data.duration, duration > 0 {
-                            Text(Fmt.duration(duration))
-                                .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3))
-                                .padding(7)
-                        }
-                    }
-                    .overlay(alignment: .topLeading) {
-                        if let badge = data.badge {
-                            Label(badge, systemImage: "arrow.down.circle.fill")
-                                .font(.system(size: 10.5, weight: .bold))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 3)
-                                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 3))
-                                .padding(7)
-                        }
-                    }
-                    .overlay(alignment: .bottom) {
-                        if let progress = data.progress {
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Color.white.opacity(0.3)
-                                    Theme.accent.frame(width: geo.size.width * progress)
-                                }
-                            }
-                            .frame(height: 3)
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .shadow(color: .black.opacity(hover ? 0.7 : 0), radius: 16, y: 8)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(data.title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    if !data.subtitle.isEmpty {
-                        Text(data.subtitle)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Theme.dim)
-                            .lineLimit(1)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)
+        VStack(alignment: .leading, spacing: 9) {
+            thumbnail
+            VStack(alignment: .leading, spacing: 3) {
+                Text(data.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                subtitle
             }
-            .frame(width: width)
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)
         }
-        .buttonStyle(.plain)
+        .frame(width: width)
+        .contentShape(Rectangle())
+        .onTapGesture { data.action() }
         .scaleEffect(hover ? 1.07 : 1, anchor: .center)
         .zIndex(hover ? 1 : 0)
         .animation(.spring(response: 0.28, dampingFraction: 0.78), value: hover)
-        .onHover { hover = $0 }
+        .animation(.easeOut(duration: 0.18), value: expanded)
+        .onHover { inside in
+            hover = inside
+            expandTask?.cancel()
+            if inside {
+                FocusNav.shared.clear()
+                expandTask = Task {
+                    try? await Task.sleep(nanoseconds: 550_000_000)
+                    guard !Task.isCancelled else { return }
+                    expanded = true
+                    if let video = data.video { preview.start(key: key, video: video, state: state) }
+                }
+            } else {
+                expanded = false
+                preview.stop(key: key)
+            }
+        }
+        .onDisappear {
+            expandTask?.cancel()
+            preview.stop(key: key)
+        }
+        .onChange(of: preview.forcedVideoID) {
+            guard let video = data.video, preview.forcedVideoID == video.id, preview.activeKey == nil else { return }
+            hover = true
+            expanded = true
+            preview.start(key: key, video: video, state: state)
+        }
         .contextMenu {
             if let video = data.video {
-                VideoContextMenu(video: video, state: state, watchLater: watchLater, subscriptions: subscriptions)
+                VideoContextMenu(video: video, state: state, watchLater: watchLater, subscriptions: subscriptions, history: history)
             }
+        }
+    }
+
+    private var thumbnail: some View {
+        Color.clear
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay(RemoteImage(urls: data.images))
+            .overlay {
+                if preview.activeKey == key, let player = preview.player {
+                    PreviewSurface(player: player)
+                        .opacity(previewing ? 1 : 0)
+                        .animation(.easeOut(duration: 0.3), value: previewing)
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay(Color.black.opacity(hover && !previewing ? 0.28 : 0))
+            .overlay {
+                // Sans action propre (carte de la bibliothèque), le symbole dit ce que fait le clic.
+                if data.video == nil {
+                    Image(systemName: data.hoverSymbol)
+                        .font(.system(size: 38))
+                        .foregroundStyle(.white)
+                        .shadow(radius: 8)
+                        .opacity(hover ? 1 : 0)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let duration = data.duration, duration > 0, !expanded {
+                    Text(Fmt.duration(duration))
+                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3))
+                        .padding(7)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if let badge = data.badge {
+                    Label(badge, systemImage: "arrow.down.circle.fill")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Theme.accent, in: RoundedRectangle(cornerRadius: 3))
+                        .padding(7)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if data.watched {
+                    Label("Vu", systemImage: "checkmark")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3))
+                        .padding(7)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                // Aperçu demandé mais pas encore à l'image : YouTube prépare le flux.
+                if preview.activeKey == key, !preview.playing, data.badge == nil {
+                    ProgressView().controlSize(.small).padding(8)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if expanded, let video = data.video { actions(video) }
+            }
+            .overlay(alignment: .bottom) {
+                if let progress = data.progress ?? (data.watched ? 1 : nil) {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Color.white.opacity(0.3)
+                            Theme.accent.frame(width: geo.size.width * progress)
+                        }
+                    }
+                    .frame(height: 3)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .shadow(color: .black.opacity(hover ? 0.7 : 0), radius: 16, y: 8)
+            .keyFocusable(activate: data.action, play: data.play)
+    }
+
+    /// Actions rapides, visibles après un court survol : regarder, garder pour plus tard, télécharger.
+    private func actions(_ video: VideoSummary) -> some View {
+        HStack(spacing: 7) {
+            quick(state.streamLoading == video.id ? "hourglass" : "play.fill", "Regarder", filled: true) {
+                Task { await state.watch(video) }
+            }
+            quick(watchLater.contains(video.id) ? "bookmark.fill" : "bookmark",
+                  watchLater.contains(video.id) ? "Retirer de « À regarder plus tard »" : "À regarder plus tard") {
+                state.toggleLater(video)
+            }
+            quick("arrow.down.to.line", "Télécharger et infos") { state.detail = video }
+        }
+        .padding(8)
+        .transition(.opacity)
+    }
+
+    private func quick(_ symbol: String, _ help: String, filled: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(filled ? Color.black : Color.white)
+                .frame(width: 30, height: 30)
+                .background(filled ? Color.white : Color.black.opacity(0.7), in: Circle())
+                .overlay(Circle().stroke(Color.white.opacity(filled ? 0 : 0.6), lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    /// Ligne sous le titre : le nom de la chaîne y est un lien vers sa page.
+    @ViewBuilder
+    private var subtitle: some View {
+        if let video = data.video, let channelID = video.channelID, let channel = video.channel {
+            HStack(spacing: 0) {
+                Button { state.openChannel(id: channelID, name: channel) } label: {
+                    Text(channel).underline(hover, color: Theme.dim)
+                }
+                .buttonStyle(.plain)
+                .help("Voir la chaîne")
+                let views = Fmt.views(video.viewCount)
+                if !views.isEmpty { Text(" · \(views)") }
+            }
+            .font(.system(size: 11.5))
+            .foregroundStyle(Theme.dim)
+            .lineLimit(1)
+        } else if !data.subtitle.isEmpty {
+            Text(data.subtitle)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.dim)
+                .lineLimit(1)
         }
     }
 }
@@ -208,6 +332,8 @@ struct CardFactory {
             duration: video.duration,
             badge: owned == nil ? nil : "Hors ligne",
             progress: owned?.progress ?? state.history.entry(for: video.id)?.progress,
+            watched: owned?.watched == true || state.history.watched.contains(video.id),
+            play: { Task { await state.watch(video) } },
             video: video,
             action: { state.detail = video }
         )
@@ -222,12 +348,19 @@ struct CardFactory {
             duration: item.duration,
             progress: item.progress,
             hoverSymbol: item.playable ? "play.circle.fill" : "arrow.up.forward.app.fill",
+            watched: item.watched == true,
             action: { state.play(item) }
         )
     }
 }
 
 // MARK: - Accueil
+
+/// Rangée de l'accueil que l'utilisateur peut déplacer ou masquer.
+struct HomeSection: Identifiable, Hashable {
+    let id: String
+    let title: String
+}
 
 struct HomeView: View {
     @EnvironmentObject var state: AppState
@@ -237,8 +370,32 @@ struct HomeView: View {
     @EnvironmentObject var watchLater: WatchLater
     @EnvironmentObject var subscriptions: Subscriptions
 
+    /// Rangées qui ont quelque chose à montrer, dans l'ordre d'origine.
+    private var available: [HomeSection] {
+        var list: [HomeSection] = []
+        if !local.inProgress.isEmpty { list.append(HomeSection(id: "local-resume", title: "Reprendre vos films et séries")) }
+        if !library.continueWatching.isEmpty { list.append(HomeSection(id: "continue", title: "Reprendre la lecture")) }
+        if !watchLater.videos.isEmpty { list.append(HomeSection(id: "later", title: "À regarder plus tard")) }
+        if !subscriptions.feed.isEmpty || subscriptions.loading { list.append(HomeSection(id: "subs", title: "Abonnements")) }
+        if !history.entries.isEmpty { list.append(HomeSection(id: "history", title: "Vus récemment en streaming")) }
+        if !library.items.isEmpty { list.append(HomeSection(id: "offline", title: "Disponibles hors ligne")) }
+        if state.aiEnabled, !state.aiRows.isEmpty || state.aiBusy || state.aiError != nil {
+            list.append(HomeSection(id: "ai", title: "Suggestions de Claude"))
+        }
+        list += state.rows.map { HomeSection(id: "row:\($0.title)", title: $0.title) }
+        return list
+    }
+
+    /// Les mêmes, dans l'ordre choisi ; une rangée encore jamais classée garde sa place d'origine.
+    private var ordered: [HomeSection] {
+        let rank = Dictionary(uniqueKeysWithValues: state.homeOrder.enumerated().map { ($0.element, $0.offset) })
+        return available.enumerated()
+            .sorted { (rank[$0.element.id] ?? 10_000 + $0.offset, $0.offset) < (rank[$1.element.id] ?? 10_000 + $1.offset, $1.offset) }
+            .map(\.element)
+    }
+
     var body: some View {
-        let factory = CardFactory(state: state, library: library)
+        let sections = ordered
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 26) {
                 if let featured = state.featured {
@@ -251,61 +408,13 @@ struct HomeView: View {
                     EngineBanner().padding(.horizontal, 48)
                 }
 
-                if !local.inProgress.isEmpty {
-                    LocalResumeShelf()
-                }
-                if !library.continueWatching.isEmpty {
-                    Shelf(title: "Reprendre la lecture", cards: library.continueWatching.map(factory.card))
-                }
-                if !watchLater.videos.isEmpty {
-                    Shelf(title: "À regarder plus tard", cards: watchLater.videos.map(factory.card))
-                }
-                if !subscriptions.feed.isEmpty {
-                    Shelf(title: "Abonnements", subtitle: "Les dernières vidéos des chaînes que vous suivez",
-                          cards: subscriptions.feed.prefix(24).map(factory.card))
-                } else if subscriptions.loading {
-                    HStack(spacing: 10) {
-                        ProgressView().controlSize(.small)
-                        Text("Chargement de vos abonnements…").font(.system(size: 13)).foregroundStyle(Theme.dim)
-                    }
-                    .padding(.horizontal, 48)
-                }
-                if !history.entries.isEmpty {
-                    Shelf(title: "Vus récemment en streaming", cards: history.entries.prefix(20).map { factory.card($0.video) })
-                }
-                if !library.items.isEmpty {
-                    Shelf(title: "Disponibles hors ligne", cards: library.items.prefix(20).map(factory.card))
-                }
-
-                if state.aiEnabled {
-                    ForEach(state.aiRows) { row in
-                        Shelf(title: row.title, subtitle: row.reason, suggested: true, cards: row.items.map(factory.card))
-                    }
-                    if state.aiBusy {
-                        HStack(spacing: 10) {
-                            ProgressView().controlSize(.small)
-                            Text("Claude prépare vos suggestions…").font(.system(size: 13)).foregroundStyle(Theme.dim)
-                        }
-                        .padding(.horizontal, 48)
-                    } else if let error = state.aiError {
-                        Label(error, systemImage: "sparkles")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(Theme.dim)
-                            .padding(.horizontal, 48)
-                    }
-                }
-
-                ForEach(state.rows) { row in
-                    Shelf(title: row.title, cards: row.items.map(factory.card))
+                ForEach(sections.filter { !state.homeHidden.contains($0.id) }) { section in
+                    sectionView(section.id)
                 }
 
                 if state.loadingHome {
-                    HStack(spacing: 10) {
-                        ProgressView().controlSize(.small)
-                        Text("Chargement du catalogue…").foregroundStyle(Theme.dim)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 30)
+                    // Rangées fantômes pendant le chargement : la page garde sa forme, rien ne saute.
+                    ForEach(0..<(state.rows.isEmpty ? 3 : 1), id: \.self) { _ in SkeletonShelf() }
                 } else if state.rows.isEmpty, let error = state.homeError {
                     EmptyState(
                         symbol: "wifi.slash",
@@ -314,9 +423,127 @@ struct HomeView: View {
                         actionTitle: "Réessayer"
                     ) { Task { await state.loadHome(force: true) } }
                 }
+
+                if !sections.isEmpty {
+                    Button { state.editingHome = true } label: {
+                        Label("Personnaliser l'accueil", systemImage: "slider.horizontal.3")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(Theme.dim)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(Color.white.opacity(0.07), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 10)
+                }
             }
             .padding(.bottom, 60)
+            .scrollMemory("home")
         }
+        .sheet(isPresented: $state.editingHome) {
+            HomeEditor(sections: sections)
+        }
+    }
+
+    @ViewBuilder
+    private func sectionView(_ id: String) -> some View {
+        let factory = CardFactory(state: state, library: library)
+        switch id {
+        case "local-resume":
+            LocalResumeShelf()
+        case "continue":
+            Shelf(title: "Reprendre la lecture", cards: library.continueWatching.map(factory.card))
+        case "later":
+            Shelf(title: "À regarder plus tard", cards: watchLater.videos.map(factory.card))
+        case "subs":
+            if !subscriptions.feed.isEmpty {
+                Shelf(title: "Abonnements", subtitle: "Les dernières vidéos des chaînes que vous suivez",
+                      cards: subscriptions.feed.prefix(24).map(factory.card))
+            } else {
+                SkeletonShelf()
+            }
+        case "history":
+            Shelf(title: "Vus récemment en streaming", cards: history.entries.prefix(20).map { factory.card($0.video) })
+        case "offline":
+            Shelf(title: "Disponibles hors ligne", cards: library.items.prefix(20).map(factory.card))
+        case "ai":
+            ForEach(state.aiRows) { row in
+                Shelf(title: row.title, subtitle: row.reason, suggested: true, cards: row.items.map(factory.card))
+            }
+            if state.aiBusy {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text("Claude prépare vos suggestions…").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                }
+                .padding(.horizontal, 48)
+            } else if let error = state.aiError {
+                Label(error, systemImage: "sparkles")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.dim)
+                    .padding(.horizontal, 48)
+            }
+        default:
+            if let row = state.rows.first(where: { "row:\($0.title)" == id }) {
+                Shelf(title: row.title, cards: row.items.map(factory.card))
+            }
+        }
+    }
+}
+
+/// Réglage de l'accueil : glisser pour réordonner, l'œil pour masquer.
+struct HomeEditor: View {
+    @EnvironmentObject var state: AppState
+    @State var sections: [HomeSection]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Personnaliser l'accueil").font(.system(size: 19, weight: .bold))
+                Text("Faites glisser une rangée pour la déplacer, cliquez sur l'œil pour la masquer.")
+                    .font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+            }
+            List {
+                ForEach(sections) { section in
+                    let hidden = state.homeHidden.contains(section.id)
+                    HStack(spacing: 10) {
+                        Image(systemName: "line.3.horizontal").foregroundStyle(Theme.faint)
+                        Text(section.title).font(.system(size: 13.5)).opacity(hidden ? 0.45 : 1).lineLimit(1)
+                        Spacer()
+                        Button {
+                            if hidden { state.homeHidden.remove(section.id) } else { state.homeHidden.insert(section.id) }
+                        } label: {
+                            Image(systemName: hidden ? "eye.slash" : "eye").foregroundStyle(hidden ? Theme.faint : .white)
+                                .frame(width: 28, height: 22).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(hidden ? "Afficher" : "Masquer")
+                    }
+                    .padding(.vertical, 3)
+                }
+                .onMove { from, to in
+                    sections.move(fromOffsets: from, toOffset: to)
+                    state.homeOrder = sections.map(\.id)
+                }
+            }
+            .listStyle(.inset)
+            .scrollContentBackground(.hidden)
+            .frame(minHeight: 320)
+            HStack {
+                Button("Rétablir l'ordre d'origine") {
+                    state.homeOrder = []
+                    state.homeHidden = []
+                    state.editingHome = false
+                }
+                Spacer()
+                Button("Terminé") { state.editingHome = false }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(22)
+        .frame(width: 460, height: 520)
+        .background(Theme.surface)
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -508,6 +735,7 @@ struct PageScaffold<Content: View>: View {
             .padding(.horizontal, 48)
             .padding(.top, 96)
             .padding(.bottom, 60)
+            .scrollMemory("page-\(title)")
         }
     }
 }
@@ -525,12 +753,7 @@ struct SearchView: View {
             subtitle: state.searching ? "" : (state.results.isEmpty ? "" : "\(state.results.count) vidéos")
         ) {
             if state.searching {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text("Recherche en cours…").foregroundStyle(Theme.dim)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 80)
+                SkeletonGrid()
             } else if let error = state.searchError {
                 EmptyState(symbol: "exclamationmark.magnifyingglass", title: "Recherche impossible", message: error,
                            actionTitle: "Réessayer") { state.runSearch() }
@@ -550,7 +773,6 @@ struct LibraryView: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var library: Library
     @State private var filter: MediaKind?
-    @State private var pendingDelete: LibraryItem?
 
     private var shown: [LibraryItem] {
         library.items.filter { filter == nil || $0.kind == filter }
@@ -580,22 +802,11 @@ struct LibraryView: View {
                                     NSWorkspace.shared.activateFileViewerSelecting([item.mediaURL])
                                 }
                                 Divider()
-                                Button("Supprimer…", role: .destructive) { pendingDelete = item }
+                                Button("Mettre à la corbeille", role: .destructive) { state.deleteFromLibrary(item) }
                             }
                     }
                 }
             }
-        }
-        .confirmationDialog(
-            "Supprimer « \(pendingDelete?.title ?? "") » ?",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
-        ) {
-            Button("Mettre à la corbeille", role: .destructive) {
-                if let item = pendingDelete { library.remove(item) }
-                pendingDelete = nil
-            }
-        } message: {
-            Text("Le fichier est déplacé dans la corbeille.")
         }
     }
 }

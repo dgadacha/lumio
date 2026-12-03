@@ -22,6 +22,14 @@ struct LumioApp: App {
         .defaultSize(width: 1380, height: 880)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandMenu("Navigation") {
+                Button("Page précédente") { state.goBack() }.keyboardShortcut("[", modifiers: .command)
+                Button("Page suivante") { state.goForward() }.keyboardShortcut("]", modifiers: .command)
+                Divider()
+                // ⌘K, ⌘F et ⌘← / ⌘→ sont traités par le routeur de touches : ces lignes les rappellent.
+                Button("Aller à… (⌘K)") { state.openPalette() }
+                Button("Rechercher (⌘F)") { state.focusSearch() }
+            }
         }
     }
 }
@@ -60,6 +68,14 @@ struct RootView: View {
             TopBar()
                 .opacity(playerCovers ? 0 : 1)
                 .allowsHitTesting(!playerCovers)
+
+            // La palette n'existe que le temps de son usage : son champ de saisie ne reste jamais
+            // sous le lecteur.
+            if state.paletteOpen, !playerCovers {
+                PaletteView()
+                    .transition(.opacity)
+                    .zIndex(4)
+            }
 
             if let item = state.localSeries.map(LocalItem.series) ?? state.localMovie.map(LocalItem.movie) {
                 LocalDetailOverlay(item: item)
@@ -101,7 +117,19 @@ struct RootView: View {
                 .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
                 .padding(.bottom, 28)
                 .transition(.opacity)
+            } else if let toast = state.toast, !playerCovers {
+                ToastView(toast: toast)
+                    .id(toast.id)
+                    .padding(.bottom, 28)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
+        }
+        .animation(.easeOut(duration: 0.2), value: state.toast)
+        .animation(.easeOut(duration: 0.14), value: state.paletteOpen)
+        .onAppear {
+            // Au lancement, le champ de recherche ne doit pas capter le clavier : les flèches, Espace
+            // et Entrée servent d'abord à parcourir les cartes.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { FocusNav.mainWindow?.makeFirstResponder(nil) }
         }
         .animation(.easeOut(duration: 0.22), value: state.detail)
         .animation(.easeOut(duration: 0.22), value: state.localSeries)
@@ -153,8 +181,13 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 22) {
+            HStack(spacing: 2) {
+                historyButton("chevron.left", enabled: state.canGoBack, help: "Page précédente (⌘←)") { state.goBack() }
+                historyButton("chevron.right", enabled: state.canGoForward, help: "Page suivante (⌘→)") { state.goForward() }
+            }
+            .padding(.leading, 78)
+
             Wordmark()
-                .padding(.leading, 78)
                 .onTapGesture { state.tab = .home }
 
             tabLink("Accueil", .home)
@@ -172,6 +205,7 @@ struct TopBar: View {
                     .font(.system(size: 13))
                     .focused($searchFocused)
                     .onSubmit { state.runSearch() }
+                    .onChange(of: state.searchFocusRequest) { searchFocused = true }
                 if !state.query.isEmpty {
                     Button { state.query = "" } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.faint)
@@ -185,6 +219,17 @@ struct TopBar: View {
             .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(searchFocused ? 0.7 : 0.22)))
             .animation(.easeOut(duration: 0.2), value: searchFocused)
+
+            Button { state.openPalette() } label: {
+                Text("⌘K")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.dim)
+                    .padding(.horizontal, 7).padding(.vertical, 4)
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white.opacity(0.22)))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Aller à une page, une chaîne, une vidéo…")
 
             Button { state.tab = .settings } label: {
                 Image(systemName: "gearshape.fill")
@@ -202,6 +247,19 @@ struct TopBar: View {
                 .allowsHitTesting(false)
         )
         .ignoresSafeArea()
+    }
+
+    private func historyButton(_ symbol: String, enabled: Bool, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(enabled ? Color.white : Color.white.opacity(0.22))
+                .frame(width: 24, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .help(help)
     }
 
     private func tabLink(_ title: String, _ tab: AppState.Tab, badge: Int = 0) -> some View {

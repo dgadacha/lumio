@@ -23,7 +23,8 @@ dans le format de votre choix pour regarder hors ligne.
 
 | | |
 |---|---|
-| **Accueil en rangées** | Une bannière « À la une », puis des rangées horizontales par thème, modifiables dans les réglages. |
+| **Accueil en rangées** | Une bannière « À la une », puis des rangées horizontales par thème, modifiables dans les réglages, que vous réordonnez ou masquez à votre goût. |
+| **Navigation** | Retour et suivant comme dans un navigateur, palette de commandes (`⌘K`), parcours des cartes aux flèches, pages de chaînes avec bannière et avatar. |
 | **Catégories** | Un onglet pour explorer par thème (documentaires, histoire, musique live…) ou par chaîne (ARTE, France Culture, CNRS…). |
 | **Recherche** | Par mots-clés, ou en collant le lien d'une vidéo, d'une playlist ou d'une chaîne. |
 | **Films et séries du disque** | Lumio analyse vos dossiers, range vos fichiers par série et par saison, et les lit, MKV compris. Chaque œuvre a sa fiche, avec synopsis et genres. |
@@ -68,9 +69,43 @@ connexion et dans la résolution choisie, 4K comprise.
 | `←` `→` | Reculer / avancer de 10 secondes |
 | `↑` `↓` | Volume |
 | `F` | Plein écran |
+| `K` | Lecture / pause |
+| `J` `L` | Reculer / avancer de 10 secondes |
+| `M` | Couper ou rétablir le son |
+| `1` à `9`, `0` | Sauter à 10–90 % de la vidéo, ou revenir au début (touches de la rangée du haut) |
+| Molette | Volume |
+| Double-clic | Plein écran |
 | `Échap` | Fermer le panneau ouvert, puis quitter le plein écran, puis le lecteur |
 
+Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
+
+- **Bandeau d'informations** : dès que le pointeur bouge, le haut de l'image affiche la chaîne (avatar,
+  abonnés, bouton d'abonnement), le titre, les vues, l'année et la définition affichée, avec les
+  raccourcis « À regarder plus tard » et « Télécharger ». Un clic sur la chaîne ouvre sa page sans
+  couper la vidéo, qui passe dans le lecteur réduit.
+- **Écran de pause** : après un instant de pause, la vidéo se présente : titre, chaîne, chapitre en
+  cours, description, temps restant et heure de fin, et la vidéo suivante en un clic.
+- **Chapitres** : ils sont marqués sur la barre de progression et nommés au survol.
+- **Vidéo suivante** : en fin de vidéo, la suivante de la liste d'où vous venez (résultats, catégorie,
+  abonnements, « À regarder plus tard ») démarre après un compte à rebours annulable. Réglable.
+
 <img src="docs/screenshots/library.jpg" alt="Bibliothèque hors ligne">
+
+### Naviguer
+
+- **Retour et suivant** : les flèches de la barre du haut, `⌘[` / `⌘]`, `⌘←` / `⌘→`, les boutons
+  latéraux de la souris ou le balayage à trois doigts ramènent à la page précédente, fiche ouverte
+  et position de défilement comprises.
+- **Palette de commandes** (`⌘K`) : un seul champ pour aller à une page, une chaîne suivie, une
+  catégorie, un film ou une série du disque, une vidéo déjà croisée, ou lancer une recherche.
+- **Au clavier** : les flèches parcourent les cartes, `Entrée` ouvre la fiche, `Espace` lance la
+  lecture, `Échap` ferme. `⌘F` ou `/` place le curseur dans la recherche ; la flèche bas en ressort.
+- **Cartes** : après un court survol, la vidéo joue quelques secondes dans la vignette, sans le son,
+  et trois boutons apparaissent (regarder, mettre de côté, télécharger). Le nom de la chaîne, sous la
+  carte, mène à sa page. Une pastille « Vu » marque les vidéos regardées jusqu'au bout. L'aperçu se
+  désactive dans les réglages.
+- **Annulation** : retirer une vidéo mise de côté, se désabonner ou mettre un téléchargement à la
+  corbeille affiche un message avec « Annuler ».
 
 ### Abonnements et vidéos mises de côté
 
@@ -93,8 +128,8 @@ lancée depuis l'app, continue dans cette même petite fenêtre.
 ### Aperçu au survol et espace disque
 
 - **Aperçu** : en survolant la barre de progression, une vignette montre l'image à l'endroit pointé.
-  Elle existe pour les fichiers téléchargés et les films et séries du disque ; en streaming, seule
-  l'heure pointée s'affiche, macOS ne sachant pas extraire d'image d'un flux.
+  Pour un fichier, elle est tirée du fichier ; en streaming, elle vient des planches de vignettes
+  que YouTube fournit avec la vidéo.
 - **Espace disque** (dans les réglages) : la place occupée par vos téléchargements, triés par taille,
   avec la mise à la corbeille des vidéos vues jusqu'au bout, et le vidage du cache. Vos films et séries
   y figurent pour information seulement : Lumio ne les supprime jamais.
@@ -230,16 +265,22 @@ pour les téléchargements.
 | `LocalMedia.swift` | Analyse des dossiers, préparation à la lecture (ffmpeg), vignettes, positions, cache des fiches |
 | `LocalViews.swift` | Onglet Films et séries, fiche d'une série ou d'un film |
 | `Player.swift` | Lecteur, pour un fichier local comme pour un flux |
+| `PlayerInfo.swift` | Bandeau d'informations et écran de pause du lecteur |
+| `Navigation.swift` | Historique des pages, mémoire du défilement, routage des touches, parcours des cartes au clavier, messages avec annulation, squelettes de chargement |
+| `Palette.swift` | Palette de commandes |
+| `Preview.swift` | Aperçu vidéo au survol d'une carte |
 | `Settings.swift` | Réglages |
 | `Debug.swift` | Pilote de test, inactif sans la variable `LUMIO_DEBUG` ; sait mesurer la cadence d'image réellement affichée |
 
-Deux précautions gardent la lecture fluide :
+Trois précautions gardent la lecture fluide :
 
 - La vidéo n'a qu'une sortie à la fois. Le grand lecteur se débranche quand la petite fenêtre du
   lecteur réduit prend le relais, et inversement.
 - La barre du haut de l'app est rendue invisible tant que le lecteur occupe la fenêtre. Laissée
   active dessous, elle empêchait macOS de rafraîchir la vidéo à sa cadence en plein écran, et
   l'image se figeait par à-coups (environ 20 images par seconde au lieu de 25).
+- Rien ne s'anime en continu sous le lecteur : les squelettes de chargement se figent, la palette
+  et l'aperçu au survol n'existent que le temps de leur usage.
 
 L'icône est dessinée par `scripts/make-icon.swift`.
 

@@ -11,6 +11,7 @@ struct SettingsView: View {
     @AppStorage("downloadDir") private var downloadDir = ""
     @AppStorage("defaultHeight") private var defaultHeight = 1080
     @AppStorage("autoplayNext") private var autoplayNext = true
+    @AppStorage("hoverPreview") private var hoverPreview = true
     @State private var rowsText = ""
     @State private var keyDraft = ""
     @State private var keySaved = APIKeyStore.hasKey
@@ -63,8 +64,17 @@ struct SettingsView: View {
                 Divider().overlay(Color.white.opacity(0.1))
                 Toggle(isOn: $autoplayNext) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Lecture automatique de l'épisode suivant").font(.system(size: 13.5, weight: .semibold))
-                        Text("À la fin d'un épisode, le suivant démarre après un compte à rebours de quelques secondes, annulable.")
+                        Text("Lecture automatique de la suite").font(.system(size: 13.5, weight: .semibold))
+                        Text("À la fin d'un épisode ou d'une vidéo, l'épisode suivant ou la vidéo suivante de la liste démarre après un compte à rebours de quelques secondes, annulable.")
+                            .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    }
+                }
+                .toggleStyle(.switch)
+                Divider().overlay(Color.white.opacity(0.1))
+                Toggle(isOn: $hoverPreview) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Aperçu vidéo au survol des cartes").font(.system(size: 13.5, weight: .semibold))
+                        Text("Après un court survol, la vidéo joue quelques secondes dans la vignette, sans le son. Chaque aperçu demande le flux à YouTube : désactivez-le sur une connexion lente ou limitée.")
                             .font(.system(size: 12)).foregroundStyle(Theme.dim)
                     }
                 }
@@ -369,7 +379,7 @@ struct StoragePanel: View {
             "Mettre à la corbeille \(watched.count) vidéo(s) vue(s), soit \(Fmt.bytes(watchedSize)) ?",
             isPresented: $confirmWatched
         ) {
-            Button("Mettre à la corbeille", role: .destructive) { watched.forEach(library.remove) }
+            Button("Mettre à la corbeille", role: .destructive) { watched.forEach { library.remove($0) } }
         } message: {
             Text("Seuls les téléchargements de Lumio sont concernés. Ils restent récupérables dans la corbeille.")
         }

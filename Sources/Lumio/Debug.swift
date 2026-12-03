@@ -15,6 +15,7 @@ enum DebugDriver {
     static var playerSeekNearEnd: () -> Void = {}
     static var playerSeekTo: (Double) -> Void = { _ in }
     static var playerToggleMini: () -> Void = {}
+    static var playerTogglePlay: () -> Void = {}
     static var playerSelectSubtitle: (Int) -> Void = { _ in }
     /// Affiche les commandes de la petite fenêtre sans survol, le temps d'une capture.
     static var forceMiniControls = false
@@ -23,6 +24,12 @@ enum DebugDriver {
     static var playerHover: (Double?) -> Void = { _ in }
     /// Ouvre un panneau du lecteur (tracks, episodes, speed, quality) ou le ferme (none).
     static var playerSetPanel: (String) -> Void = { _ in }
+
+    private static func routeSummary(_ state: AppState) -> String {
+        "onglet=\(state.tab) catégorie=\(state.category?.name ?? "-") recherche=\(state.searchedQuery) résultats=\(state.results.count) "
+            + "fiche=\(state.detail?.title ?? "-") retour=\(state.canGoBack) suivant=\(state.canGoForward) "
+            + "défilement=\(FocusNav.pageOffset().map { String(Int($0)) } ?? "-")"
+    }
 
     static func startIfRequested(_ state: AppState) {
         guard let path = ProcessInfo.processInfo.environment["LUMIO_DEBUG"],
@@ -391,6 +398,81 @@ enum DebugDriver {
                     for row in state.aiRows {
                         log("ai rangée: \(row.title) | \(row.query) | \(row.items.count) vidéos | \(row.reason ?? "")")
                     }
+                case "key":
+                    // key <code> [cmd] : envoie une touche à la fenêtre principale, sans prendre le focus.
+                    let words = argument.split(separator: " ").map(String.init)
+                    if let window = FocusNav.mainWindow, let first = words.first {
+                        let code = UInt16(first)
+                        let characters = code == nil ? first : ""
+                        let codes: [String: UInt16] = ["j": 38, "k": 40, "l": 37, "m": 46, "f": 3, "/": 44]
+                        if let event = NSEvent.keyEvent(
+                            with: .keyDown, location: .zero, modifierFlags: words.contains("cmd") ? .command : [],
+                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                            characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+                            keyCode: code ?? codes[first] ?? 0) {
+                            NSApp.postEvent(event, atStart: false)
+                        }
+                        try? await Task.sleep(nanoseconds: 400_000_000)
+                    }
+                    log("key \(argument): \(FocusNav.shared.debugSummary) palette=\(state.paletteOpen)")
+                case "back":
+                    state.goBack()
+                    try? await Task.sleep(nanoseconds: 600_000_000)
+                    log("back: \(routeSummary(state))")
+                case "forward":
+                    state.goForward()
+                    try? await Task.sleep(nanoseconds: 600_000_000)
+                    log("forward: \(routeSummary(state))")
+                case "route":
+                    log("route \(argument): \(routeSummary(state))")
+                case "scroll":
+                    if let content = FocusNav.mainWindow?.contentView {
+                        FocusNav.scrollPage(by: CGFloat(Double(argument) ?? 1), in: content)
+                    }
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    log("scroll \(argument): position=\(FocusNav.pageOffset().map { String(Int($0)) } ?? "-")")
+                case "palette":
+                    state.openPalette()
+                    PaletteModel.shared.query = argument
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                    log("palette « \(argument) »: ouverte=\(state.paletteOpen) \(PaletteModel.shared.items.map { "\($0.title) [\($0.subtitle)]" })")
+                case "hoverpreview":
+                    // Simule le survol de la première carte de résultats, attend l'aperçu, puis l'arrête.
+                    let preview = HoverPreview.shared
+                    preview.forcedVideoID = state.results.first?.id
+                    var waited = 0.0
+                    while !preview.playing, waited < 25 { try? await Task.sleep(nanoseconds: 250_000_000); waited += 0.25 }
+                    log("hoverpreview: lecture=\(preview.playing) après \(waited) s, muet=\(preview.player?.isMuted ?? false)")
+                case "hoverstop":
+                    HoverPreview.shared.forcedVideoID = nil
+                    HoverPreview.shared.stopAll()
+                    log("hoverstop: actif=\(HoverPreview.shared.activeKey != nil)")
+                case "undo":
+                    // Retire puis rétablit le premier résultat de « À regarder plus tard » (rien n'est écrit sous test).
+                    if let video = state.results.first {
+                        if !state.watchLater.contains(video.id) { state.toggleLater(video) }
+                        let before = state.watchLater.videos.count
+                        state.toggleLater(video)
+                        let message = state.toast?.message ?? "-"
+                        let removed = state.watchLater.videos.count
+                        state.toast?.undo?()
+                        log("undo: avant=\(before) retirée=\(removed) annulée=\(state.watchLater.videos.count) message=\(message)")
+                    }
+                case "toast":
+                    state.show(toast: argument) {}
+                case "snapsheet":
+                    if let sheet = FocusNav.mainWindow?.attachedSheet {
+                        log("snapsheet: \(snapshot(window: sheet, to: argument))")
+                    } else { log("snapsheet: aucune feuille ouverte") }
+                case "pause":
+                    // Met en pause (ou relance) sans passer par le clavier.
+                    playerTogglePlay()
+                case "homeedit":
+                    state.editingHome = argument != "off"
+                case "watchfirst":
+                    // Lit en streaming le premier résultat, comme un clic sur « Regarder ».
+                    if let video = state.results.first { await state.watch(video) }
+                    log("watchfirst: \(state.playing?.video.title ?? "-") suite=\(state.playing?.upNext?.title ?? "-") chapitres=\(state.playing?.chapters.count ?? 0) planches=\(state.playing?.storyboard?.sheets.count ?? 0) erreur=\(state.streamError ?? "aucune")")
                 case "quit":
                     NSApp.terminate(nil)
                 default:

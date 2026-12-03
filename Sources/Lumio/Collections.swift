@@ -40,6 +40,13 @@ final class WatchLater: ObservableObject {
         videos.removeAll { $0.id == id }
         save()
     }
+
+    /// Remet une vidéo à la place qu'elle occupait (annulation d'un retrait).
+    func insert(_ video: VideoSummary, at index: Int) {
+        guard !contains(video.id) else { return }
+        videos.insert(video, at: min(max(index, 0), videos.count))
+        save()
+    }
 }
 
 // MARK: - Abonnements

@@ -144,7 +144,7 @@ struct DetailOverlay: View {
             HStack(spacing: 8) {
                 let current = detail?.summary ?? video
                 IconButton(symbol: watchLater.contains(video.id) ? "bookmark.fill" : "bookmark", size: 14) {
-                    watchLater.toggle(current)
+                    state.toggleLater(current)
                 }
                 .help(watchLater.contains(video.id) ? "Retirer de « À regarder plus tard »" : "À regarder plus tard")
                 IconButton(symbol: "xmark", size: 14) { state.detail = nil }
@@ -186,7 +186,7 @@ struct DetailOverlay: View {
                     }
                     if let channelID = summary.channelID {
                         let following = subscriptions.isFollowing(channelID)
-                        Button(following ? "Abonné" : "S'abonner") { subscriptions.toggle(id: channelID, name: channel) }
+                        Button(following ? "Abonné" : "S'abonner") { state.toggleFollow(id: channelID, name: channel) }
                             .buttonStyle(.plain)
                             .font(.system(size: 12, weight: .bold))
                             .padding(.horizontal, 10).padding(.vertical, 4)

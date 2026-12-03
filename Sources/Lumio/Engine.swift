@@ -83,6 +83,11 @@ enum Engine {
 
     /// Recherche par mots-clés, ou liste le contenu d'une URL (vidéo, playlist, chaîne).
     static func search(_ query: String, limit: Int) async throws -> [VideoSummary] {
+        try await list(query, limit: limit).videos
+    }
+
+    /// Comme `search`, avec en plus les visuels de la chaîne quand la liste est celle d'une chaîne.
+    static func list(_ query: String, limit: Int) async throws -> (videos: [VideoSummary], art: ChannelArt?) {
         let isURL = query.hasPrefix("http://") || query.hasPrefix("https://")
         let target = isURL ? query : "ytsearch\(limit):\(query)"
         let result = try await run(["--flat-playlist", "-J", "--playlist-end", "\(limit)", "--no-warnings", target])
@@ -94,12 +99,32 @@ enum Engine {
         let listChannel = root["channel"] as? String
         let listChannelID = root["channel_id"] as? String
         var seen = Set<String>()
-        return entries.compactMap(summary(from:)).filter { seen.insert($0.id).inserted }.map { video in
+        let videos = entries.compactMap(summary(from:)).filter { seen.insert($0.id).inserted }.map { video -> VideoSummary in
             var video = video
             if video.channel == nil { video.channel = listChannel }
             if video.channelID == nil { video.channelID = listChannelID }
             return video
         }
+        return (videos, listChannelID == nil ? nil : channelArt(from: root))
+    }
+
+    /// Avatar (image carrée) et bannière (image très large) parmi les vignettes d'une chaîne.
+    private static func channelArt(from root: [String: Any]) -> ChannelArt? {
+        let thumbs = (root["thumbnails"] as? [[String: Any]]) ?? []
+        func url(_ thumb: [String: Any]?) -> String? { thumb?["url"] as? String }
+        let sized = thumbs.filter { number($0["width"]) != nil && number($0["height"]) != nil }
+        let square = sized.filter { number($0["width"]) == number($0["height"]) }
+            .max { (number($0["width"]) ?? 0) < (number($1["width"]) ?? 0) }
+        // La plus large qui reste raisonnable à charger.
+        let wide = sized.filter { (number($0["width"]) ?? 0) > (number($0["height"]) ?? 0) * 3 }
+        let banner = wide.filter { (number($0["width"]) ?? 0) <= 2200 }.max { (number($0["width"]) ?? 0) < (number($1["width"]) ?? 0) }
+            ?? wide.min { (number($0["width"]) ?? 0) < (number($1["width"]) ?? 0) }
+        let art = ChannelArt(
+            avatar: url(square) ?? url(thumbs.first { $0["id"] as? String == "avatar_uncropped" }),
+            banner: url(banner),
+            followers: number(root["channel_follower_count"]).map(Int.init)
+        )
+        return art.avatar == nil && art.banner == nil ? nil : art
     }
 
     /// Dernières vidéos d'une chaîne suivie, avec leur date approximative pour pouvoir trier le fil.
@@ -140,8 +165,8 @@ enum Engine {
 
     // MARK: Détail
 
-    static func detail(for video: VideoSummary) async throws -> VideoDetail {
-        let result = try await run(["-J", "--no-playlist", "--no-warnings", video.url])
+    static func detail(for video: VideoSummary, register: (@Sendable (Process) -> Void)? = nil) async throws -> VideoDetail {
+        let result = try await run(["-J", "--no-playlist", "--no-warnings", video.url], register: register)
         guard let root = try? JSONSerialization.jsonObject(with: result.out) as? [String: Any] else {
             throw EngineError.failed(lastError(result.err))
         }
@@ -176,9 +201,32 @@ enum Engine {
             subtitles: tracks(root["subtitles"], auto: false),
             autoSubtitles: tracks(root["automatic_captions"], auto: true),
             chapterCount: (root["chapters"] as? [Any])?.count ?? 0,
+            chapters: ((root["chapters"] as? [[String: Any]]) ?? []).compactMap { chapter in
+                guard let start = number(chapter["start_time"]), let title = chapter["title"] as? String else { return nil }
+                return Chapter(start: start, title: title)
+            },
+            storyboard: storyboard(from: (root["formats"] as? [[String: Any]]) ?? []),
             streamURL: ((root["formats"] as? [[String: Any]]) ?? [])
                 .first { ($0["protocol"] as? String)?.hasPrefix("m3u8") == true && $0["manifest_url"] is String }?["manifest_url"] as? String
         )
+    }
+
+    /// Planches de vignettes : la définition la plus proche de la taille de l'aperçu du lecteur.
+    private static func storyboard(from formats: [[String: Any]]) -> Storyboard? {
+        let boards: [Storyboard] = formats.compactMap { format in
+            guard (format["protocol"] as? String)?.hasPrefix("mhtml") == true,
+                  let rows = number(format["rows"]).map(Int.init), let columns = number(format["columns"]).map(Int.init),
+                  let width = number(format["width"]).map(Int.init), let height = number(format["height"]).map(Int.init),
+                  let fps = number(format["fps"]), fps > 0, rows > 0, columns > 0 else { return nil }
+            let sheets = ((format["fragments"] as? [[String: Any]]) ?? []).compactMap { fragment -> Storyboard.Sheet? in
+                guard let url = fragment["url"] as? String else { return nil }
+                return Storyboard.Sheet(url: url, duration: number(fragment["duration"]) ?? 0)
+            }
+            guard !sheets.isEmpty else { return nil }
+            return Storyboard(sheets: sheets, rows: rows, columns: columns, width: width, height: height, fps: fps)
+        }
+        let fitting = boards.filter { $0.width <= 260 }.max { $0.width < $1.width }
+        return fitting ?? boards.min { $0.width < $1.width }
     }
 
     private static func tracks(_ raw: Any?, auto: Bool) -> [SubTrack] {

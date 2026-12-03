@@ -22,6 +22,16 @@ struct PlayableMedia: Identifiable, Hashable {
     let subtitles: [PlayerSubtitle]
     let startPosition: Double
     let source: Source
+    /// Chapitres connus d'avance (flux YouTube) ; pour un fichier, le lecteur les lit dans le fichier.
+    var chapters: [Chapter] = []
+    /// Planches de vignettes de YouTube, pour l'aperçu au survol de la barre en streaming.
+    var storyboard: Storyboard? = nil
+    /// Vidéo proposée à la suite, quand celle-ci vient d'une liste.
+    var upNext: VideoSummary? = nil
+    /// Description de la vidéo, pour l'écran de pause.
+    var about: String? = nil
+    /// Date de mise en ligne (« 20261026 »).
+    var uploadDate: String? = nil
 
     /// D'où vient ce qui est lu : cela décide des menus affichés et de l'endroit où la position est mémorisée.
     enum Source: Hashable {
@@ -47,6 +57,7 @@ struct PlayableMedia: Identifiable, Hashable {
         id = item.id.uuidString
         video = VideoSummary(id: item.videoID, title: item.title, channel: item.channel, duration: item.duration,
                              viewCount: nil, thumbnail: nil)
+        about = item.summaryText
         detailLine = [item.channel, item.quality].compactMap { $0 }.joined(separator: " · ")
         url = item.mediaURL
         kind = item.kind
@@ -72,7 +83,12 @@ struct PlayableMedia: Identifiable, Hashable {
         source = .local(path: localPath, nextPath: nextPath)
     }
 
-    init(stream detail: VideoDetail, url: URL, startPosition: Double) {
+    init(stream detail: VideoDetail, url: URL, startPosition: Double, upNext: VideoSummary? = nil) {
+        chapters = detail.chapters
+        storyboard = detail.storyboard
+        self.upNext = upNext
+        about = detail.description
+        uploadDate = detail.uploadDate
         let summary = detail.summary
         id = "stream-\(summary.id)"
         video = summary
@@ -151,6 +167,17 @@ final class PlayerModel: ObservableObject {
     private var previewGenerator: AVAssetImageGenerator?
     private var previewCache: [Int: NSImage] = [:]
     private var previewTask: Task<Void, Never>?
+    @Published var chapters: [Chapter] = []
+    /// Retour visuel bref au centre de l'image (pause, ±10 s, volume…).
+    @Published var flash: Flash?
+    /// Appelé au début du compte à rebours, pour préparer la vidéo suivante pendant qu'il s'écoule.
+    var onPrefetchNext: () -> Void = {}
+
+    struct Flash: Equatable {
+        let id = UUID()
+        let symbol: String
+        let text: String
+    }
     @Published var audioChoices: [AudioChoice] = []
     @Published var audioChoice: Int?
     private var audioGroup: AVMediaSelectionGroup?
@@ -158,7 +185,6 @@ final class PlayerModel: ObservableObject {
     var onClose: () -> Void = {}
     private var cues: [Cue] = []
     private var timeObserver: Any?
-    private var keyMonitor: Any?
     private var statusObserver: NSKeyValueObservation?
     private var hideWork: DispatchWorkItem?
     private var subtitleTask: Task<Void, Never>?
@@ -167,6 +193,7 @@ final class PlayerModel: ObservableObject {
     init(media: PlayableMedia) {
         self.media = media
         duration = media.video.duration ?? 0
+        chapters = media.chapters
         let asset = AVURLAsset(url: media.url)
         playerItem = AVPlayerItem(asset: asset)
         // Les sous-titres sont dessinés par l'app : on coupe ceux intégrés au fichier pour éviter le doublon.
@@ -192,6 +219,7 @@ final class PlayerModel: ObservableObject {
                 duration = loaded.seconds
             }
             await loadAudioChoices(asset: asset)
+            await loadChapters(asset: asset)
         }
         statusObserver = playerItem.observe(\.status) { [weak self] observed, _ in
             guard observed.status == .failed else { return }
@@ -208,9 +236,8 @@ final class PlayerModel: ObservableObject {
         ) { [weak self] current in
             MainActor.assumeIsolated { self?.tick(current.seconds) }
         }
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            MainActor.assumeIsolated { self?.handle(key: event) ?? true } ? event : nil
-        }
+        // Les touches arrivent par le routeur de l'app, qui sait si le lecteur couvre la fenêtre.
+        KeyRouter.shared.player = self
         if media.startPosition > 5 {
             player.seek(to: CMTime(seconds: media.startPosition, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
             time = media.startPosition
@@ -234,6 +261,7 @@ final class PlayerModel: ObservableObject {
         isPlaying = true
         pokeControls()
         DebugDriver.playerToggleMini = { [weak self] in self?.toggleMini() }
+        DebugDriver.playerTogglePlay = { [weak self] in self?.togglePlay() }
         DebugDriver.playerSelectSubtitle = { [weak self] index in
             // Sans mémoriser le choix : la préférence de l'utilisateur n'est pas touchée par un test.
             guard let self, self.media.subtitles.indices.contains(index) else { return }
@@ -268,6 +296,8 @@ final class PlayerModel: ObservableObject {
                 + "audio=\(self.audioChoices.map(\.label)) choisie=\(self.audioChoice.map(String.init) ?? "-") fichier=\(self.media.url.lastPathComponent) "
                 + "sous-titre=\(self.subtitle?.label ?? "aucun") texte=\(self.caption.count)c compte=\(self.nextCountdown.map(String.init) ?? "-") "
                 + "ips=\(item.tracks.filter { $0.assetTrack?.mediaType == .video }.map { String(format: "%.1f", $0.currentVideoFrameRate) }) "
+                + "chapitres=\(self.chapters.count) planches=\(self.media.storyboard?.sheets.count ?? 0) aperçu=\(self.previewImage.map { "\(Int($0.size.width))x\(Int($0.size.height))" } ?? "aucun") "
+                + "volume=\(self.volume) retour=\(self.flash?.text ?? "-") suite=\(self.media.upNext?.title ?? "-") "
                 + "écran=\(NSApp.keyWindow?.screen?.maximumFramesPerSecond ?? 0)Hz"
         }
     }
@@ -287,25 +317,91 @@ final class PlayerModel: ObservableObject {
     }
 
     /// Renvoie vrai si la touche n'a pas été traitée.
-    private func handle(key event: NSEvent) -> Bool {
+    func handle(key event: NSEvent) -> Bool {
         if isMini { return true }
         if event.modifierFlags.contains(.command) { return true }
+        // Chiffres de la rangée du haut, repérés par leur touche : sur un clavier français ils ne
+        // donnent un chiffre qu'avec Maj. 1 à 9 sautent à 10–90 %, 0 revient au début.
+        let digits: [UInt16: Double] = [29: 0, 18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9]
         switch event.keyCode {
         case 49: togglePlay()
-        case 123: seek(by: -10)
-        case 124: seek(by: 10)
-        case 126: volume = min(1, volume + 0.1)
-        case 125: volume = max(0, volume - 0.1)
-        case 3: toggleFullScreen()
+        case 123: seek(by: -10); show(flash: "gobackward.10", "−10 s")
+        case 124: seek(by: 10); show(flash: "goforward.10", "+10 s")
+        case 126: nudgeVolume(by: 0.1)
+        case 125: nudgeVolume(by: -0.1)
         case 53:
             // Échap ferme d'abord le panneau ouvert, puis le plein écran, puis le lecteur.
             if panel != nil { panel = nil }
             else if NSApp.keyWindow?.styleMask.contains(.fullScreen) == true { toggleFullScreen() }
             else { onClose() }
-        default: return true
+        default:
+            if let tenth = digits[event.keyCode], duration > 0 {
+                seek(to: duration * tenth / 10)
+                show(flash: "arrow.right.to.line", tenth == 0 ? "Début" : "\(Int(tenth * 10)) %")
+                break
+            }
+            // Lettres repérées par leur caractère, pour rester au bon endroit sur tout clavier.
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "k": togglePlay()
+            case "j": seek(by: -10); show(flash: "gobackward.10", "−10 s")
+            case "l": seek(by: 10); show(flash: "goforward.10", "+10 s")
+            case "f": toggleFullScreen()
+            case "m": toggleMute()
+            default: return true
+            }
         }
         pokeControls()
         return false
+    }
+
+    func show(flash symbol: String, _ text: String = "") {
+        let shown = Flash(symbol: symbol, text: text)
+        flash = shown
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) { [weak self] in
+            if self?.flash?.id == shown.id { self?.flash = nil }
+        }
+    }
+
+    private var volumeBeforeMute: Float = 1
+
+    func toggleMute() {
+        if volume > 0 {
+            volumeBeforeMute = volume
+            volume = 0
+        } else {
+            volume = volumeBeforeMute > 0 ? volumeBeforeMute : 1
+        }
+        showVolume()
+    }
+
+    func nudgeVolume(by delta: Float) {
+        volume = min(1, max(0, volume + delta))
+        showVolume()
+    }
+
+    private func showVolume() {
+        show(flash: volume == 0 ? "speaker.slash.fill" : (volume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.2.fill"),
+             "\(Int((volume * 100).rounded())) %")
+    }
+
+    /// Chapitres inscrits dans le fichier (téléchargement, film) ; ceux d'un flux sont déjà connus.
+    private func loadChapters(asset: AVURLAsset) async {
+        guard chapters.isEmpty, !media.isStream else { return }
+        let languages = (try? await asset.load(.availableChapterLocales))?.map(\.identifier) ?? []
+        guard let groups = try? await asset.loadChapterMetadataGroups(bestMatchingPreferredLanguages: languages.isEmpty ? ["fr", "en"] : languages),
+              groups.count > 1 else { return }
+        var loaded: [Chapter] = []
+        for (index, group) in groups.enumerated() {
+            let titleItem = group.items.first { $0.commonKey == .commonKeyTitle }
+            let title = (try? await titleItem?.load(.stringValue)) ?? nil
+            loaded.append(Chapter(start: group.timeRange.start.seconds, title: title ?? "Chapitre \(index + 1)"))
+        }
+        chapters = loaded
+    }
+
+    /// Chapitre en cours à un instant donné.
+    func chapter(at seconds: Double) -> Chapter? {
+        chapters.last { $0.start <= seconds + 0.01 }
     }
 
     func togglePlay() {
@@ -317,6 +413,7 @@ final class PlayerModel: ObservableObject {
             player.pause()
         }
         isPlaying = player.rate != 0
+        show(flash: isPlaying ? "play.fill" : "pause.fill")
     }
 
     func seek(by delta: Double) { seek(to: time + delta) }
@@ -451,8 +548,12 @@ final class PlayerModel: ObservableObject {
     func hover(fraction: Double?) {
         hoverFraction = fraction
         previewTask?.cancel()
-        guard let fraction, duration > 0, let generator = previewGenerator else {
+        guard let fraction, duration > 0 else {
             if fraction == nil { previewImage = nil }
+            return
+        }
+        guard let generator = previewGenerator else {
+            hoverStoryboard(seconds: fraction * duration)
             return
         }
         // Une image par tranche de 5 secondes suffit, et évite de redemander la même sans cesse.
@@ -473,13 +574,42 @@ final class PlayerModel: ObservableObject {
         }
     }
 
+    /// En streaming, l'image vient des planches de vignettes de YouTube : on charge la planche (une
+    /// requête, puis elle reste en cache) et on y découpe la case voulue.
+    private func hoverStoryboard(seconds: Double) {
+        guard let board = media.storyboard, let tile = board.tile(at: seconds),
+              let url = URL(string: board.sheets[tile.sheet].url) else { return }
+        let bucket = -(tile.sheet * 1000 + tile.index) - 1
+        if let cached = previewCache[bucket] {
+            previewImage = cached
+            return
+        }
+        previewTask = Task { [weak self] in
+            guard let sheet = await ImageStore.shared.load([url]), !Task.isCancelled, let self,
+                  let whole = sheet.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+            // La dernière planche peut être plus courte : la taille d'une case se déduit de la grille prévue.
+            let width = CGFloat(board.width), height = CGFloat(board.height)
+            let scale = CGFloat(whole.width) / (width * CGFloat(board.columns))
+            let rect = CGRect(x: CGFloat(tile.index % board.columns) * width * scale,
+                              y: CGFloat(tile.index / board.columns) * height * scale,
+                              width: width * scale, height: height * scale)
+            guard let cut = whole.cropping(to: rect) else { return }
+            let image = NSImage(cgImage: cut, size: .zero)
+            if self.previewCache.count > 240 { self.previewCache.removeAll() }
+            self.previewCache[bucket] = image
+            if let current = self.hoverFraction, let now = board.tile(at: current * self.duration),
+               now.sheet == tile.sheet, now.index == tile.index { self.previewImage = image }
+        }
+    }
+
     /// Fin de l'épisode : s'il y en a un suivant, il démarre après un court compte à rebours annulable.
     private func reachedEnd() {
         isPlaying = false
         controlsVisible = true
         let enabled = UserDefaults.standard.object(forKey: "autoplayNext") as? Bool ?? true
-        guard enabled, media.nextLocalPath != nil, nextCountdown == nil else { return }
-        nextCountdown = 6
+        guard enabled, media.nextLocalPath != nil || media.upNext != nil, nextCountdown == nil else { return }
+        onPrefetchNext()
+        nextCountdown = media.upNext != nil ? 8 : 6
         countdownTask = Task { [weak self] in
             while let remaining = self?.nextCountdown, remaining > 0 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -532,9 +662,8 @@ final class PlayerModel: ObservableObject {
         endObserver = nil
         player.pause()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
-        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        if KeyRouter.shared.player === self { KeyRouter.shared.player = nil }
         timeObserver = nil
-        keyMonitor = nil
         statusObserver = nil
         player.replaceCurrentItem(with: nil)
         return time
@@ -607,7 +736,10 @@ struct PlayerView: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var library: Library
     @EnvironmentObject var local: LocalLibrary
+    @EnvironmentObject var artwork: ArtworkLibrary
     @StateObject private var model: PlayerModel
+    /// Vrai après un instant de pause : l'écran de pause se déploie.
+    @State private var pauseShown = false
 
     init(media: PlayableMedia) {
         _model = StateObject(wrappedValue: PlayerModel(media: media))
@@ -643,6 +775,22 @@ struct PlayerView: View {
                 ProgressView().controlSize(.large).allowsHitTesting(false)
             }
 
+            if let flash = model.flash {
+                VStack(spacing: 6) {
+                    Image(systemName: flash.symbol).font(.system(size: 34, weight: .semibold))
+                    if !flash.text.isEmpty {
+                        Text(flash.text).font(.system(size: 14, weight: .bold).monospacedDigit())
+                    }
+                }
+                .foregroundStyle(.white)
+                .frame(minWidth: 96, minHeight: 96)
+                .padding(.horizontal, 10)
+                .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+                .id(flash.id)
+                .transition(.opacity)
+                .allowsHitTesting(false)
+            }
+
             if !model.caption.isEmpty || model.notice != nil {
                 VStack {
                     Spacer()
@@ -675,9 +823,15 @@ struct PlayerView: View {
                 }
             }
 
+            if pauseShown, model.failed == nil, model.nextCountdown == nil, model.panel == nil {
+                PlayerPauseInfo(model: model, localOverview: localOverview) { next in Task { await state.watch(next) } }
+                    .transition(.opacity)
+            }
+
             controls
                 .opacity(model.controlsVisible ? 1 : 0)
                 .animation(.easeOut(duration: 0.25), value: model.controlsVisible)
+                .animation(.easeOut(duration: 0.18), value: model.flash)
 
             if let panel = model.panel {
                 panelView(panel)
@@ -698,6 +852,19 @@ struct PlayerView: View {
         .onContinuousHover { phase in
             if case .active = phase { model.pokeControls() }
         }
+        .animation(.easeOut(duration: 0.35), value: pauseShown)
+        // L'écran de pause attend un instant : une pause brève (un clic, un saut) ne le fait pas surgir.
+        .task(id: model.isPlaying) {
+            pauseShown = false
+            guard !model.isPlaying else { return }
+            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            let ended = model.duration > 0 && model.time >= model.duration - 1
+            if !Task.isCancelled, !model.isPlaying, model.time > 1, !ended { pauseShown = true }
+        }
+        // Avatar et nombre d'abonnés de la chaîne, pour le bandeau du haut.
+        .task {
+            if let channelID = media.video.channelID { await state.loadChannelArt(id: channelID) }
+        }
         .onAppear {
             model.onClose = close
             model.onMiniChange = { state.playerMinimized = $0 }
@@ -709,8 +876,16 @@ struct PlayerView: View {
             // L'état affiché suit ce lecteur-ci, quel que soit l'ordre dans lequel l'ancien disparaît.
             state.playerMinimized = model.isMini
             model.onNext = {
-                guard let next = media.nextLocalPath else { return }
-                Task { await state.playLocal(path: next) }
+                if let next = media.nextLocalPath {
+                    Task { await state.playLocal(path: next) }
+                } else if let next = media.upNext {
+                    Task { await state.watch(next) }
+                }
+            }
+            // L'analyse de la vidéo suivante prend quelques secondes : autant la faire pendant le compte à rebours.
+            model.onPrefetchNext = {
+                guard let next = media.upNext else { return }
+                Task { _ = try? await state.loadDetail(next) }
             }
         }
         .onDisappear {
@@ -744,6 +919,13 @@ struct PlayerView: View {
         state.playing = nil
     }
 
+    /// Résumé de l'épisode en cours chez TMDB, quand la série y a été reconnue.
+    private var localOverview: String? {
+        guard let path = media.localPath, let series = currentSeries,
+              let episode = series.episodes.first(where: { $0.path == path }) else { return nil }
+        return artwork.artwork(for: series)?.episode(season: episode.season, number: episode.number)?.overview
+    }
+
     /// Aperçu de l'endroit pointé sur la barre : l'image s'il y en a une, et l'heure.
     private func previewCard(seconds: Double) -> some View {
         VStack(spacing: 6) {
@@ -757,17 +939,34 @@ struct PlayerView: View {
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.white.opacity(0.85), lineWidth: 1.5))
                     .shadow(color: .black.opacity(0.6), radius: 10, y: 4)
             }
-            Text(Fmt.duration(seconds).isEmpty ? "0:00" : Fmt.duration(seconds))
-                .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
-                .padding(.horizontal, 7).padding(.vertical, 3)
-                .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 4))
+            VStack(spacing: 2) {
+                if let chapter = model.chapter(at: seconds) {
+                    Text(chapter.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).frame(maxWidth: 260)
+                }
+                Text(Fmt.duration(seconds).isEmpty ? "0:00" : Fmt.duration(seconds))
+                    .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
+            }
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(Color.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 4))
         }
         .fixedSize()
     }
 
     private func nextCard(_ countdown: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Épisode suivant dans \(countdown) s").font(.system(size: 13.5, weight: .semibold))
+            Text("\(media.upNext == nil ? "Épisode suivant" : "Vidéo suivante") dans \(countdown) s").font(.system(size: 13.5, weight: .semibold))
+            if let next = media.upNext {
+                HStack(spacing: 10) {
+                    Color.clear.frame(width: 96, height: 54)
+                        .overlay(RemoteImage(urls: next.cardImages))
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(next.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(2)
+                        Text(next.channel ?? "").font(.system(size: 11.5)).foregroundStyle(Theme.dim).lineLimit(1)
+                    }
+                }
+                .frame(width: 290, alignment: .leading)
+            }
             HStack(spacing: 8) {
                 Button { model.playNextNow() } label: { Label("Lire", systemImage: "play.fill") }
                     .buttonStyle(PrimaryButtonStyle())
@@ -782,21 +981,16 @@ struct PlayerView: View {
 
     private var controls: some View {
         VStack(spacing: 0) {
-            HStack {
-                playerButton("chevron.left", size: 18) { close() }
-                Spacer()
-            }
-            .padding(.horizontal, 22)
-            .padding(.top, 34)
-            .padding(.bottom, 30)
-            .background(LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom))
+            PlayerTopInfo(model: model, close: close)
 
             Spacer().allowsHitTesting(false)
 
             VStack(spacing: 10) {
                 // Barre de progression d'un trait, avec le temps restant à droite.
                 HStack(spacing: 12) {
-                    Scrubber(value: model.time, total: model.duration, onHover: { model.hover(fraction: $0) }) {
+                    Scrubber(value: model.time, total: model.duration,
+                             marks: model.duration > 0 ? model.chapters.dropFirst().map { $0.start / model.duration } : [],
+                             onHover: { model.hover(fraction: $0) }) {
                         model.seek(to: $0); model.pokeControls()
                     }
                     .overlay(alignment: .topLeading) {
@@ -824,11 +1018,10 @@ struct PlayerView: View {
                         VolumeControl(model: model)
                     }
 
-                    // Titre entre les deux groupes de boutons : tronqué s'il est long, jamais dessous.
-                    (Text(media.video.title).fontWeight(.semibold)
-                     + Text(media.localPath == nil ? "" : "   \(media.detailLine)").fontWeight(.regular))
-                        .font(.system(size: 14))
-                        .foregroundStyle(.white)
+                    // Entre les deux groupes de boutons : le chapitre en cours (le titre est dans le bandeau du haut).
+                    Text(model.chapter(at: model.time)?.title ?? "")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.9))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity)
@@ -838,6 +1031,10 @@ struct PlayerView: View {
                         if let next = media.nextLocalPath {
                             playerButton("forward.end", size: 23) { Task { await state.playLocal(path: next) } }
                                 .help("Épisode suivant")
+                        }
+                        if let next = media.upNext {
+                            playerButton("forward.end", size: 23) { Task { await state.watch(next) } }
+                                .help("Vidéo suivante : \(next.title)")
                         }
                         if currentSeries != nil {
                             panelButton(.episodes, "rectangle.stack", help: "Épisodes")
@@ -1353,6 +1550,8 @@ struct Scrubber: View {
     var thumb: CGFloat = 10
     /// Curseur rond visible en permanence (barre de progression) ou seulement au survol (volume).
     var showsThumb = true
+    /// Débuts de chapitres (0 à 1), marqués par une encoche dans le rail.
+    var marks: [Double] = []
     /// Appelé avec la position survolée (0 à 1), ou nul quand le pointeur quitte la barre.
     var onHover: ((Double?) -> Void)? = nil
     let onSeek: (Double) -> Void
@@ -1367,6 +1566,11 @@ struct Scrubber: View {
             ZStack(alignment: .leading) {
                 Rectangle().fill(Color.white.opacity(0.45)).frame(height: height)
                 Rectangle().fill(tint).frame(width: geo.size.width * fraction, height: height + 1)
+                ForEach(marks, id: \.self) { mark in
+                    Rectangle().fill(Color.black).frame(width: 3, height: height + 5)
+                        .overlay(Rectangle().fill(Color.white.opacity(0.9)).frame(width: 1))
+                        .offset(x: geo.size.width * min(max(mark, 0), 1) - 1.5)
+                }
                 Circle()
                     .fill(tint)
                     .frame(width: size, height: size)

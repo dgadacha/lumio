@@ -95,6 +95,45 @@ struct SubTrack: Codable, Hashable, Identifiable {
     var id: String { (auto ? "a:" : "m:") + code }
 }
 
+/// Chapitre d'une vidéo : où il commence, et son titre.
+struct Chapter: Hashable {
+    let start: Double
+    let title: String
+}
+
+/// Planches de vignettes que YouTube fournit pour survoler la barre de progression : chaque image
+/// (« planche ») est une grille de petites captures prises à intervalle régulier.
+struct Storyboard: Hashable {
+    struct Sheet: Hashable {
+        let url: String
+        let duration: Double
+    }
+
+    let sheets: [Sheet]
+    let rows: Int
+    let columns: Int
+    let width: Int
+    let height: Int
+    /// Captures par seconde de vidéo.
+    let fps: Double
+
+    /// Planche et case de la capture la plus proche d'un instant.
+    func tile(at seconds: Double) -> (sheet: Int, index: Int)? {
+        let perSheet = rows * columns
+        guard perSheet > 0, fps > 0, !sheets.isEmpty else { return nil }
+        let frame = max(0, Int(seconds * fps))
+        let sheet = min(frame / perSheet, sheets.count - 1)
+        return (sheet, sheet == frame / perSheet ? frame % perSheet : perSheet - 1)
+    }
+}
+
+/// Visuels d'une chaîne YouTube.
+struct ChannelArt: Codable, Hashable {
+    var avatar: String?
+    var banner: String?
+    var followers: Int?
+}
+
 struct VideoDetail {
     let summary: VideoSummary
     let description: String
@@ -104,6 +143,8 @@ struct VideoDetail {
     let subtitles: [SubTrack]
     let autoSubtitles: [SubTrack]
     let chapterCount: Int
+    var chapters: [Chapter] = []
+    var storyboard: Storyboard? = nil
     /// Manifeste adaptatif (HLS) que le lecteur système lit sans téléchargement. Il expire après quelques heures.
     var streamURL: String? = nil
     var fetchedAt = Date()

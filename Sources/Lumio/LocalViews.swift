@@ -165,6 +165,7 @@ struct LocalCard: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .shadow(color: .black.opacity(hover ? 0.7 : 0), radius: 16, y: 8)
+                    .keyFocusable(activate: action)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
                     if !subtitle.isEmpty {
