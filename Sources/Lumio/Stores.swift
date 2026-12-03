@@ -422,7 +422,7 @@ final class DownloadManager: ObservableObject {
 
 @MainActor
 final class AppState: ObservableObject {
-    enum Tab: Hashable { case home, categories, local, search, library, downloads, settings }
+    enum Tab: Hashable { case home, subscriptions, categories, local, search, library, downloads, settings }
 
     @Published var tab: Tab = .home
     @Published var rows: [HomeRow] = []
@@ -744,6 +744,7 @@ final class AppState: ObservableObject {
         var lists: [[VideoSummary]] = [watchLater.videos]
         if tab == .search { lists.append(results) }
         if tab == .categories, let category { lists += (categoryRows[category.id] ?? []).map(\.items) }
+        if tab == .subscriptions { lists.insert(subscriptions.feed, at: 0) }
         lists.append(subscriptions.feed)
         lists += aiRows.map(\.items)
         lists += rows.map(\.items)

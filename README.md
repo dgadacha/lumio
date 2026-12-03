@@ -93,6 +93,8 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
 
 ### Naviguer
 
+- **Menu latéral** : les pages de l'app et vos chaînes suivies sont à gauche. Le bouton en tête du
+  menu, ou `⌃⌘S`, le plie en une colonne d'icônes ; l'app retient votre choix.
 - **Retour et suivant** : les flèches de la barre du haut, `⌘[` / `⌘]`, `⌘←` / `⌘→`, les boutons
   latéraux de la souris ou le balayage à trois doigts ramènent à la page précédente, fiche ouverte
   et position de défilement comprises.
@@ -110,9 +112,9 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
 ### Abonnements et vidéos mises de côté
 
 - **Abonnements** : depuis la fiche d'une vidéo ou par un clic droit sur une carte, abonnez-vous à sa
-  chaîne. L'accueil affiche alors une rangée « Abonnements » avec les dernières vidéos de vos chaînes,
-  triées par date, et l'onglet Catégories liste vos chaînes. Aucun compte YouTube n'est nécessaire :
-  la liste reste sur votre Mac.
+  chaîne. L'onglet **Mes abonnements** réunit vos chaînes (un clic ouvre leur page, un clic droit
+  désabonne) et leurs dernières vidéos rangées par date, avec un filtre « Non vues » ; l'accueil en
+  garde une rangée. Aucun compte YouTube n'est nécessaire : la liste reste sur votre Mac.
 - **À regarder plus tard** : le signet de la fiche, ou le clic droit sur une carte, met une vidéo de
   côté. Elle apparaît dans une rangée dédiée de l'accueil.
 
@@ -260,6 +262,8 @@ pour les téléchargements.
 | `Browse.swift` | Accueil, rangées, recherche, bibliothèque, téléchargements |
 | `Detail.swift` | Fiche d'une vidéo et options de téléchargement |
 | `MediaParser.swift` | Classement des fichiers en séries, saisons, épisodes et films, d'après leur nom |
+| `Sidebar.swift` | Menu latéral pliable : pages de l'app et chaînes suivies |
+| `SubscriptionsView.swift` | Onglet « Mes abonnements » : chaînes suivies et fil de leurs vidéos |
 | `Collections.swift` | Listes de l'utilisateur : vidéos à regarder plus tard, chaînes suivies et leur fil |
 | `Artwork.swift` | Affiches, images de fond et résumés d'épisodes via l'API de TMDB, clé dans le Trousseau |
 | `LocalMedia.swift` | Analyse des dossiers, préparation à la lecture (ffmpeg), vignettes, positions, cache des fiches |
@@ -276,7 +280,7 @@ Trois précautions gardent la lecture fluide :
 
 - La vidéo n'a qu'une sortie à la fois. Le grand lecteur se débranche quand la petite fenêtre du
   lecteur réduit prend le relais, et inversement.
-- La barre du haut de l'app est rendue invisible tant que le lecteur occupe la fenêtre. Laissée
+- La barre du haut de l'app (et le menu latéral) est rendue invisible tant que le lecteur occupe la fenêtre. Laissée
   active dessous, elle empêchait macOS de rafraîchir la vidéo à sa cadence en plein écran, et
   l'image se figeait par à-coups (environ 20 images par seconde au lieu de 25).
 - Rien ne s'anime en continu sous le lecteur : les squelettes de chargement se figent, la palette

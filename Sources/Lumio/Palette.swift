@@ -87,6 +87,7 @@ final class PaletteModel: ObservableObject {
             })
         }
         page("Accueil", "house.fill", .home)
+        page("Mes abonnements", "person.2.fill", .subscriptions)
         page("Catégories", "square.grid.2x2.fill", .categories)
         page("Films et séries", "film.stack.fill", .local)
         page("Ma bibliothèque", "books.vertical.fill", .library)

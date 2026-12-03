@@ -53,7 +53,7 @@ enum DebugDriver {
                 case "snap":
                     log("snap \(argument): \(snapshot(to: argument))")
                 case "tab":
-                    let tabs: [String: AppState.Tab] = ["home": .home, "categories": .categories, "local": .local, "search": .search, "library": .library, "downloads": .downloads, "settings": .settings]
+                    let tabs: [String: AppState.Tab] = ["home": .home, "subscriptions": .subscriptions, "categories": .categories, "local": .local, "search": .search, "library": .library, "downloads": .downloads, "settings": .settings]
                     if let tab = tabs[argument] { state.tab = tab }
                 case "search":
                     state.query = argument

@@ -150,26 +150,9 @@ struct Category: Identifiable, Hashable {
 
 struct CategoriesView: View {
     @EnvironmentObject var state: AppState
-    @EnvironmentObject var subscriptions: Subscriptions
 
     var body: some View {
         PageScaffold(title: "Catégories", subtitle: "Explorez par thème ou par chaîne.") {
-            if !subscriptions.channels.isEmpty {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Mes abonnements").font(.system(size: 19, weight: .bold))
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 300), spacing: 14)], spacing: 14) {
-                        ForEach(subscriptions.channels) { channel in
-                            CategoryTile(category: Category.followed(channel)) { state.open(Category.followed(channel)) }
-                                .contextMenu {
-                                    Button("Se désabonner de \(channel.name)") {
-                                        state.toggleFollow(id: channel.id, name: channel.name)
-                                    }
-                                }
-                        }
-                    }
-                }
-                .padding(.bottom, 10)
-            }
             section("Thèmes", Category.themes)
             section("Chaînes", Category.channels)
         }

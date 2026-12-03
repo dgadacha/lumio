@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct LumioApp: App {
     @StateObject private var state = AppState()
+    @AppStorage("sidebarCollapsed") private var sidebarCollapsed = false
 
     var body: some Scene {
         Window("Lumio", id: "main") {
@@ -25,6 +26,10 @@ struct LumioApp: App {
             CommandMenu("Navigation") {
                 Button("Page précédente") { state.goBack() }.keyboardShortcut("[", modifiers: .command)
                 Button("Page suivante") { state.goForward() }.keyboardShortcut("]", modifiers: .command)
+                Button(sidebarCollapsed ? "Déplier le menu latéral" : "Plier le menu latéral") {
+                    withAnimation(.easeOut(duration: 0.2)) { sidebarCollapsed.toggle() }
+                }
+                .keyboardShortcut("s", modifiers: [.command, .control])
                 Divider()
                 // ⌘K, ⌘F et ⌘← / ⌘→ sont traités par le routeur de touches : ces lignes les rappellent.
                 Button("Aller à… (⌘K)") { state.openPalette() }
@@ -44,30 +49,41 @@ struct RootView: View {
         ZStack(alignment: .top) {
             Theme.bg.ignoresSafeArea()
 
-            Group {
-                switch state.tab {
-                case .home: HomeView()
-                case .categories:
-                    if let category = state.category {
-                        CategoryView(category: category).id(category.id)
-                    } else {
-                        CategoriesView()
+            // Sous le lecteur, le menu et la barre du haut sont rendus invisibles : laissé tel quel, le
+            // champ de recherche (une vue AppKit) empêche macOS de rafraîchir la vidéo à sa cadence en
+            // plein écran, et l'image se fige par à-coups. Ils restent en place, donc leur état est conservé.
+            HStack(spacing: 0) {
+                Sidebar()
+                    .opacity(playerCovers ? 0 : 1)
+                    .allowsHitTesting(!playerCovers)
+
+                ZStack(alignment: .top) {
+                    Group {
+                        switch state.tab {
+                        case .home: HomeView()
+                        case .subscriptions: SubscriptionsView()
+                        case .categories:
+                            if let category = state.category {
+                                CategoryView(category: category).id(category.id)
+                            } else {
+                                CategoriesView()
+                            }
+                        case .local: LocalLibraryView()
+                        case .search: SearchView()
+                        case .library: LibraryView()
+                        case .downloads: DownloadsView()
+                        case .settings: SettingsView()
+                        }
                     }
-                case .local: LocalLibraryView()
-                case .search: SearchView()
-                case .library: LibraryView()
-                case .downloads: DownloadsView()
-                case .settings: SettingsView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+                    TopBar()
+                        .opacity(playerCovers ? 0 : 1)
+                        .allowsHitTesting(!playerCovers)
                 }
+                .clipped()
             }
             .ignoresSafeArea()
-
-            // Sous le lecteur, la barre du haut est rendue invisible : laissée telle quelle, son champ de
-            // recherche (une vue AppKit) empêche macOS de rafraîchir la vidéo à sa cadence en plein écran,
-            // et l'image se fige par à-coups. Elle reste en place, donc son état est conservé.
-            TopBar()
-                .opacity(playerCovers ? 0 : 1)
-                .allowsHitTesting(!playerCovers)
 
             // La palette n'existe que le temps de son usage : son champ de saisie ne reste jamais
             // sous le lecteur.
@@ -176,25 +192,15 @@ struct Wordmark: View {
 
 struct TopBar: View {
     @EnvironmentObject var state: AppState
-    @EnvironmentObject var downloads: DownloadManager
     @FocusState private var searchFocused: Bool
 
     var body: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: 18) {
             HStack(spacing: 2) {
                 historyButton("chevron.left", enabled: state.canGoBack, help: "Page précédente (⌘←)") { state.goBack() }
                 historyButton("chevron.right", enabled: state.canGoForward, help: "Page suivante (⌘→)") { state.goForward() }
             }
-            .padding(.leading, 78)
-
-            Wordmark()
-                .onTapGesture { state.tab = .home }
-
-            tabLink("Accueil", .home)
-            tabLink("Catégories", .categories)
-            tabLink("Films et séries", .local)
-            tabLink("Ma bibliothèque", .library)
-            tabLink("Téléchargements", .downloads, badge: downloads.activeCount)
+            .padding(.leading, 20)
 
             Spacer()
 
@@ -214,7 +220,7 @@ struct TopBar: View {
                 }
             }
             .padding(.horizontal, 12)
-            .frame(minWidth: 150, maxWidth: searchFocused || !state.query.isEmpty ? 330 : 250)
+            .frame(minWidth: 150, maxWidth: searchFocused || !state.query.isEmpty ? 420 : 320)
             .frame(height: 32)
             .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(searchFocused ? 0.7 : 0.22)))
@@ -230,14 +236,7 @@ struct TopBar: View {
             }
             .buttonStyle(.plain)
             .help("Aller à une page, une chaîne, une vidéo…")
-
-            Button { state.tab = .settings } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 15))
-                    .foregroundStyle(state.tab == .settings ? .white : Theme.dim)
-            }
-            .buttonStyle(.plain)
-            .padding(.trailing, 36)
+            .padding(.trailing, 32)
         }
         .frame(height: 62)
         .background(
@@ -260,31 +259,5 @@ struct TopBar: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .help(help)
-    }
-
-    private func tabLink(_ title: String, _ tab: AppState.Tab, badge: Int = 0) -> some View {
-        Button {
-            if tab == .categories { state.category = nil }
-            state.localSeries = nil
-            state.localMovie = nil
-            state.tab = tab
-        } label: {
-            HStack(spacing: 6) {
-                Text(title)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .font(.system(size: 13.5, weight: state.tab == tab ? .bold : .medium))
-                    .foregroundStyle(state.tab == tab ? Color.white : Theme.dim)
-                if badge > 0 {
-                    Text("\(badge)")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Theme.accent, in: Capsule())
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
