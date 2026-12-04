@@ -332,7 +332,8 @@ final class PlayerModel: ObservableObject {
         case 53:
             // Échap ferme d'abord le panneau ouvert, puis le plein écran, puis le lecteur.
             if panel != nil { panel = nil }
-            else if NSApp.keyWindow?.styleMask.contains(.fullScreen) == true { toggleFullScreen() }
+            // En mode TV le plein écran est l'état normal : Échap ferme directement le lecteur.
+            else if !TVMode.isOn, NSApp.keyWindow?.styleMask.contains(.fullScreen) == true { toggleFullScreen() }
             else { onClose() }
         default:
             if let tenth = digits[event.keyCode], duration > 0 {
@@ -761,93 +762,99 @@ struct PlayerView: View {
                 PlayerSurface(model: model, attached: !model.isMini)
             }
 
-            // Zone de clic : lecture / pause, double clic : plein écran.
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) { model.toggleFullScreen() }
-                .onTapGesture {
-                    // Un clic dans l'image ferme d'abord le panneau ouvert.
-                    if model.panel != nil { model.panel = nil } else { model.togglePlay() }
-                    model.pokeControls()
+            // Tout ce qui se dessine par-dessus l'image suit l'échelle de l'interface (mode TV). La
+            // surface vidéo, elle, reste en dehors : aucune transformation ne doit la toucher.
+            ZStack {
+                // Zone de clic : lecture / pause, double clic : plein écran.
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) { model.toggleFullScreen() }
+                    .onTapGesture {
+                        // Un clic dans l'image ferme d'abord le panneau ouvert.
+                        if model.panel != nil { model.panel = nil } else { model.togglePlay() }
+                        model.pokeControls()
+                    }
+
+                if model.isBuffering, model.failed == nil {
+                    ProgressView().controlSize(.large).allowsHitTesting(false)
                 }
 
-            if model.isBuffering, model.failed == nil {
-                ProgressView().controlSize(.large).allowsHitTesting(false)
-            }
+                if let flash = model.flash {
+                    VStack(spacing: 6) {
+                        Image(systemName: flash.symbol).font(.system(size: 34, weight: .semibold))
+                        if !flash.text.isEmpty {
+                            Text(flash.text).font(.system(size: 14, weight: .bold).monospacedDigit())
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .frame(minWidth: 96, minHeight: 96)
+                    .padding(.horizontal, 10)
+                    .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+                    .id(flash.id)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                }
 
-            if let flash = model.flash {
-                VStack(spacing: 6) {
-                    Image(systemName: flash.symbol).font(.system(size: 34, weight: .semibold))
-                    if !flash.text.isEmpty {
-                        Text(flash.text).font(.system(size: 14, weight: .bold).monospacedDigit())
+                if !model.caption.isEmpty || model.notice != nil {
+                    VStack {
+                        Spacer()
+                        Text(model.notice ?? model.caption)
+                            .font(.system(size: model.notice == nil ? 24 : 14, weight: .medium))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(Color.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 6))
+                            .shadow(color: .black, radius: 3)
+                            .padding(.horizontal, 80)
+                            .padding(.bottom, model.controlsVisible ? 104 : 48)
+                    }
+                    .allowsHitTesting(false)
+                }
+
+                if let failed = model.failed {
+                    if media.isStream {
+                        EmptyState(symbol: "exclamationmark.triangle", title: "Lecture en streaming impossible",
+                                   message: "\(failed)\nLe lien fourni par YouTube a peut-être expiré : rouvrez la vidéo, ou téléchargez-la.",
+                                   actionTitle: "Fermer") { close() }
+                    } else {
+                        EmptyState(symbol: "exclamationmark.triangle", title: "Lecture impossible",
+                                   message: media.localPath == nil ? failed
+                                       : "\(failed)\nLe lecteur de macOS ne sait pas lire ce format vidéo.",
+                                   actionTitle: "Ouvrir dans le lecteur par défaut") {
+                            NSWorkspace.shared.open(media.localPath.map(URL.init(fileURLWithPath:)) ?? media.url)
+                            close()
+                        }
                     }
                 }
-                .foregroundStyle(.white)
-                .frame(minWidth: 96, minHeight: 96)
-                .padding(.horizontal, 10)
-                .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
-                .id(flash.id)
-                .transition(.opacity)
-                .allowsHitTesting(false)
-            }
 
-            if !model.caption.isEmpty || model.notice != nil {
-                VStack {
-                    Spacer()
-                    Text(model.notice ?? model.caption)
-                        .font(.system(size: model.notice == nil ? 24 : 14, weight: .medium))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(Color.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 6))
-                        .shadow(color: .black, radius: 3)
-                        .padding(.horizontal, 80)
-                        .padding(.bottom, model.controlsVisible ? 104 : 48)
+                if pauseShown, model.failed == nil, model.nextCountdown == nil, model.panel == nil {
+                    PlayerPauseInfo(model: model, localOverview: localOverview) { next in Task { await state.watch(next) } }
+                        .transition(.opacity)
                 }
-                .allowsHitTesting(false)
-            }
 
-            if let failed = model.failed {
-                if media.isStream {
-                    EmptyState(symbol: "exclamationmark.triangle", title: "Lecture en streaming impossible",
-                               message: "\(failed)\nLe lien fourni par YouTube a peut-être expiré : rouvrez la vidéo, ou téléchargez-la.",
-                               actionTitle: "Fermer") { close() }
-                } else {
-                    EmptyState(symbol: "exclamationmark.triangle", title: "Lecture impossible",
-                               message: media.localPath == nil ? failed
-                                   : "\(failed)\nLe lecteur de macOS ne sait pas lire ce format vidéo.",
-                               actionTitle: "Ouvrir dans le lecteur par défaut") {
-                        NSWorkspace.shared.open(media.localPath.map(URL.init(fileURLWithPath:)) ?? media.url)
-                        close()
-                    }
+                controls
+                    .opacity(model.controlsVisible ? 1 : 0)
+                    .animation(.easeOut(duration: 0.25), value: model.controlsVisible)
+                    .animation(.easeOut(duration: 0.18), value: model.flash)
+
+                if let panel = model.panel {
+                    panelView(panel)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .padding(.trailing, 22)
+                        .padding(.bottom, 92)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
-            }
 
-            if pauseShown, model.failed == nil, model.nextCountdown == nil, model.panel == nil {
-                PlayerPauseInfo(model: model, localOverview: localOverview) { next in Task { await state.watch(next) } }
-                    .transition(.opacity)
+                if let countdown = model.nextCountdown {
+                    nextCard(countdown)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .padding(.trailing, 28)
+                        .padding(.bottom, 84)
+                        .transition(.opacity)
+                }
+        
             }
-
-            controls
-                .opacity(model.controlsVisible ? 1 : 0)
-                .animation(.easeOut(duration: 0.25), value: model.controlsVisible)
-                .animation(.easeOut(duration: 0.18), value: model.flash)
-
-            if let panel = model.panel {
-                panelView(panel)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 22)
-                    .padding(.bottom, 92)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-            }
-
-            if let countdown = model.nextCountdown {
-                nextCard(countdown)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 28)
-                    .padding(.bottom, 84)
-                    .transition(.opacity)
-            }
+            .modifier(InterfaceScale())
         }
         .onContinuousHover { phase in
             if case .active = phase { model.pokeControls() }

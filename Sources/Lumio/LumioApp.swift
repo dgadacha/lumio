@@ -4,6 +4,7 @@ import SwiftUI
 struct LumioApp: App {
     @StateObject private var state = AppState()
     @AppStorage("sidebarCollapsed") private var sidebarCollapsed = false
+    @AppStorage(TVMode.key) private var tvMode = false
 
     var body: some Scene {
         Window("Lumio", id: "main") {
@@ -30,12 +31,77 @@ struct LumioApp: App {
                     withAnimation(.easeOut(duration: 0.2)) { sidebarCollapsed.toggle() }
                 }
                 .keyboardShortcut("s", modifiers: [.command, .control])
+                Button(tvMode ? "Quitter le mode TV" : "Passer en mode TV") { TVMode.toggle() }
+                    .keyboardShortcut("t", modifiers: [.command, .control])
                 Divider()
                 // ⌘K, ⌘F et ⌘← / ⌘→ sont traités par le routeur de touches : ces lignes les rappellent.
                 Button("Aller à… (⌘K)") { state.openPalette() }
                 Button("Rechercher (⌘F)") { state.focusSearch() }
             }
         }
+    }
+}
+
+/// Mode TV : l'interface est faite pour être lue depuis un canapé. Elle est mise en page dans une
+/// fenêtre fictive d'environ 1280 points de large, puis grossie pour remplir la vraie : sur un
+/// téléviseur, tout (textes, cartes, boutons) grandit dans la même proportion, quelle que soit sa
+/// définition. Hors mode TV, le facteur vaut 1 et rien ne change.
+struct InterfaceScale: ViewModifier {
+    @AppStorage(TVMode.key) private var tvMode = false
+
+    /// Largeur de la fenêtre fictive du mode TV.
+    static let tvWidth: CGFloat = 1280
+    /// La fenêtre fictive ne descend jamais sous la taille minimale de l'app.
+    static let minimum = CGSize(width: 1080, height: 680)
+
+    static func scale(tv: Bool, in size: CGSize) -> CGFloat {
+        guard tv else { return 1 }
+        return max(1, min(size.width / tvWidth, size.width / minimum.width, size.height / minimum.height))
+    }
+
+    /// Vrai pour le contenu qui tenait compte de la barre de titre (fiches, palette) : la marge
+    /// du haut lui est rendue, pour qu'il reste exactement où il était.
+    var keepsTitleBarInset = false
+
+    func body(content: Content) -> some View {
+        // Le premier lecteur de géométrie reste dans la zone sûre et ne sert qu'à connaître la
+        // hauteur de la barre de titre ; le second occupe toute la fenêtre.
+        GeometryReader { safe in
+            let inset = keepsTitleBarInset ? safe.safeAreaInsets.top : 0
+            GeometryReader { geo in
+                let scale = Self.scale(tv: tvMode, in: geo.size)
+                content
+                    .safeAreaPadding(.top, inset / scale)
+                    .frame(width: geo.size.width / scale, height: geo.size.height / scale)
+                    .scaleEffect(scale, anchor: .topLeading)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            }
+            .ignoresSafeArea()
+        }
+    }
+}
+
+/// Bascule du mode TV. L'activer passe la fenêtre en plein écran ; le quitter l'en sort, si c'est le
+/// mode TV qui l'y avait mise.
+@MainActor
+enum TVMode {
+    static let key = "tvMode"
+    private static var enteredFullScreen = false
+
+    static var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
+
+    static func toggle() {
+        let on = !isOn
+        UserDefaults.standard.set(on, forKey: key)
+        guard let window = FocusNav.mainWindow else { return }
+        let fullScreen = window.styleMask.contains(.fullScreen)
+        if on, !fullScreen {
+            enteredFullScreen = true
+            window.toggleFullScreen(nil)
+        } else if !on, fullScreen, enteredFullScreen {
+            window.toggleFullScreen(nil)
+        }
+        if !on { enteredFullScreen = false }
     }
 }
 
@@ -49,63 +115,68 @@ struct RootView: View {
         ZStack(alignment: .top) {
             Theme.bg.ignoresSafeArea()
 
-            // Sous le lecteur, le menu et la barre du haut sont rendus invisibles : laissé tel quel, le
-            // champ de recherche (une vue AppKit) empêche macOS de rafraîchir la vidéo à sa cadence en
-            // plein écran, et l'image se fige par à-coups. Ils restent en place, donc leur état est conservé.
-            HStack(spacing: 0) {
-                Sidebar()
-                    .opacity(playerCovers ? 0 : 1)
-                    .allowsHitTesting(!playerCovers)
-
-                ZStack(alignment: .top) {
-                    Group {
-                        switch state.tab {
-                        case .home: HomeView()
-                        case .subscriptions: SubscriptionsView()
-                        case .categories:
-                            if let category = state.category {
-                                CategoryView(category: category).id(category.id)
-                            } else {
-                                CategoriesView()
-                            }
-                        case .local: LocalLibraryView()
-                        case .search: SearchView()
-                        case .library: LibraryView()
-                        case .downloads: DownloadsView()
-                        case .settings: SettingsView()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-
-                    TopBar()
+            // Tout ce qui se parcourt (menu, pages, fiches, palette) passe par l'échelle du mode TV.
+            // Le lecteur reste en dehors : sa surface vidéo ne doit subir aucune transformation.
+            ZStack(alignment: .top) {
+                // Sous le lecteur, le menu et la barre du haut sont rendus invisibles : laissé tel quel, le
+                // champ de recherche (une vue AppKit) empêche macOS de rafraîchir la vidéo à sa cadence en
+                // plein écran, et l'image se fige par à-coups. Ils restent en place, donc leur état est conservé.
+                HStack(spacing: 0) {
+                    Sidebar()
                         .opacity(playerCovers ? 0 : 1)
                         .allowsHitTesting(!playerCovers)
+
+                    ZStack(alignment: .top) {
+                        Group {
+                            switch state.tab {
+                            case .home: HomeView()
+                            case .subscriptions: SubscriptionsView()
+                            case .categories:
+                                if let category = state.category {
+                                    CategoryView(category: category).id(category.id)
+                                } else {
+                                    CategoriesView()
+                                }
+                            case .local: LocalLibraryView()
+                            case .search: SearchView()
+                            case .library: LibraryView()
+                            case .downloads: DownloadsView()
+                            case .settings: SettingsView()
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+                        TopBar()
+                            .opacity(playerCovers ? 0 : 1)
+                            .allowsHitTesting(!playerCovers)
+                    }
+                    .clipped()
                 }
-                .clipped()
-            }
-            .ignoresSafeArea()
+                .ignoresSafeArea()
 
-            // La palette n'existe que le temps de son usage : son champ de saisie ne reste jamais
-            // sous le lecteur.
-            if state.paletteOpen, !playerCovers {
-                PaletteView()
-                    .transition(.opacity)
-                    .zIndex(4)
-            }
+                // La palette n'existe que le temps de son usage : son champ de saisie ne reste jamais
+                // sous le lecteur.
+                if state.paletteOpen, !playerCovers {
+                    PaletteView()
+                        .transition(.opacity)
+                        .zIndex(4)
+                }
 
-            if let item = state.localSeries.map(LocalItem.series) ?? state.localMovie.map(LocalItem.movie) {
-                LocalDetailOverlay(item: item)
-                    .id(item.id)
-                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
-                    .zIndex(2)
-            }
+                if let item = state.localSeries.map(LocalItem.series) ?? state.localMovie.map(LocalItem.movie) {
+                    LocalDetailOverlay(item: item)
+                        .id(item.id)
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        .zIndex(2)
+                }
 
-            if let video = state.detail {
-                DetailOverlay(video: video)
-                    .id(video.id)
-                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
-                    .zIndex(2)
+                if let video = state.detail {
+                    DetailOverlay(video: video)
+                        .id(video.id)
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        .zIndex(2)
+                }
             }
+            .modifier(InterfaceScale(keepsTitleBarInset: true))
 
             if let media = state.playing {
                 PlayerView(media: media)
@@ -119,26 +190,31 @@ struct RootView: View {
                     .allowsHitTesting(!state.playerMinimized)
             }
         }
-        .overlay(alignment: .bottom) {
-            // Préparation d'un fichier local : visible et annulable, même si elle ne dure qu'un instant.
-            if state.localPreparing != nil, state.playing == nil {
-                HStack(spacing: 12) {
-                    ProgressView().controlSize(.small)
-                    Text("Préparation de la lecture…").font(.system(size: 13, weight: .semibold))
-                    Button("Annuler") { state.cancelLocalPreparation() }
-                        .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.18), text: .white))
-                }
-                .padding(.horizontal, 18).padding(.vertical, 10)
-                .background(Theme.surface2, in: Capsule())
-                .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
-                .padding(.bottom, 28)
-                .transition(.opacity)
-            } else if let toast = state.toast, !playerCovers {
-                ToastView(toast: toast)
-                    .id(toast.id)
+        .overlay {
+            // Les messages du bas de l'écran suivent eux aussi l'échelle du mode TV.
+            ZStack(alignment: .bottom) {
+                Color.clear.allowsHitTesting(false)
+                // Préparation d'un fichier local : visible et annulable, même si elle ne dure qu'un instant.
+                if state.localPreparing != nil, state.playing == nil {
+                    HStack(spacing: 12) {
+                        ProgressView().controlSize(.small)
+                        Text("Préparation de la lecture…").font(.system(size: 13, weight: .semibold))
+                        Button("Annuler") { state.cancelLocalPreparation() }
+                            .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.18), text: .white))
+                    }
+                    .padding(.horizontal, 18).padding(.vertical, 10)
+                    .background(Theme.surface2, in: Capsule())
+                    .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
                     .padding(.bottom, 28)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .transition(.opacity)
+                } else if let toast = state.toast, !playerCovers {
+                    ToastView(toast: toast)
+                        .id(toast.id)
+                        .padding(.bottom, 28)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
             }
+            .modifier(InterfaceScale())
         }
         .animation(.easeOut(duration: 0.2), value: state.toast)
         .animation(.easeOut(duration: 0.14), value: state.paletteOpen)

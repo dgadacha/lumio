@@ -94,7 +94,12 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
 ### Naviguer
 
 - **Menu latéral** : les pages de l'app et vos chaînes suivies sont à gauche. Le bouton en tête du
-  menu, ou `⌃⌘S`, le plie en une colonne d'icônes ; l'app retient votre choix.
+  menu, ou `⌃⌘S`, le plie en une colonne d'icônes ; l'app retient votre choix. Les avatars des chaînes sont gardés sur le disque
+  (rafraîchis tous les quatorze jours) : ils s'affichent dès le lancement, sans rien redemander.
+- **Mode TV** : pour un Mac branché sur un téléviseur. Toute l'interface (textes, cartes, boutons,
+  commandes du lecteur, sous-titres) grandit d'un même facteur, calculé d'après la taille de
+  l'écran, et la fenêtre passe en plein écran. Il s'active par le bouton « Mode TV » du menu latéral,
+  `⌃⌘T`, la palette ou les Réglages ; les flèches, Entrée et Échap suffisent ensuite pour tout parcourir.
 - **Retour et suivant** : les flèches de la barre du haut, `⌘[` / `⌘]`, `⌘←` / `⌘→`, les boutons
   latéraux de la souris ou le balayage à trois doigts ramènent à la page précédente, fiche ouverte
   et position de défilement comprises.

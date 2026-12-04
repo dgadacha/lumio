@@ -527,6 +527,7 @@ final class AppState: ObservableObject {
     private var detailTasks: [String: Task<VideoDetail, Error>] = [:]
     private var detailProcesses: [String: Process] = [:]
     private var artLoading: Set<String> = []
+    private var channelArtDates: [String: Date] = [:]
     private var searchToken = 0
     private let homeCache = Paths.support.appendingPathComponent("home.json")
 
@@ -545,6 +546,7 @@ final class AppState: ObservableObject {
         self.library = library
         downloads = DownloadManager(library: library)
         loadCachedHome()
+        loadCachedChannelArt()
         Task {
             await refreshEngine()
             // Sans moteur, l'accueil ne peut pas charger : on l'installe d'abord. Sinon la
@@ -1044,14 +1046,58 @@ final class AppState: ObservableObject {
         detailProcesses[videoID]?.terminate()
     }
 
-    /// Avatar et nombre d'abonnés d'une chaîne, pour le lecteur. Une requête légère, faite une fois.
+    // MARK: Visuels des chaînes
+
+    /// Avatar, bannière et nombre d'abonnés des chaînes déjà rencontrées, gardés d'un lancement à
+    /// l'autre : sans cela, chaque lancement redemanderait chaque chaîne au moteur.
+    private struct ChannelArtCache: Codable {
+        var entries: [String: Entry] = [:]
+        struct Entry: Codable {
+            let date: Date
+            let art: ChannelArt
+        }
+    }
+
+    private var channelArtFile: URL { Paths.support.appendingPathComponent("channels.json") }
+    /// Au-delà, la chaîne est redemandée en arrière-plan : l'avatar gardé reste affiché en attendant.
+    private static let channelArtLifetime: TimeInterval = 14 * 86400
+
+    private func readChannelArtCache() -> ChannelArtCache {
+        guard let data = try? Data(contentsOf: channelArtFile),
+              let cache = try? JSONDecoder().decode(ChannelArtCache.self, from: data) else { return ChannelArtCache() }
+        return cache
+    }
+
+    private func loadCachedChannelArt() {
+        for (id, entry) in readChannelArtCache().entries {
+            channelArt["abo-\(id)"] = entry.art
+            channelArtDates[id] = entry.date
+        }
+    }
+
+    /// Avatar et nombre d'abonnés d'une chaîne, pour le lecteur et le menu. Une requête légère au
+    /// moteur la première fois, puis le cache disque.
     func loadChannelArt(id: String) async {
         let key = "abo-\(id)"
-        guard channelArt[key] == nil, engine.path != nil, !artLoading.contains(id) else { return }
+        let fresh = channelArtDates[id].map { Date().timeIntervalSince($0) < Self.channelArtLifetime } ?? false
+        guard channelArt[key] == nil || (channelArtDates[id] != nil && !fresh) else { return }
+        guard engine.path != nil, !artLoading.contains(id) else { return }
         artLoading.insert(id)
         defer { artLoading.remove(id) }
         guard let listed = try? await Engine.list("https://www.youtube.com/channel/\(id)/videos", limit: 1) else { return }
-        if channelArt[key] == nil { channelArt[key] = listed.art ?? ChannelArt() }
+        guard let art = listed.art else {
+            // Rien d'exploitable : on ne redemande pas pendant cette session, et on garde l'ancien visuel.
+            if channelArt[key] == nil { channelArt[key] = ChannelArt() }
+            channelArtDates[id] = Date()
+            return
+        }
+        channelArt[key] = art
+        channelArtDates[id] = Date()
+        // Sous le pilote de test, le cache de l'utilisateur n'est pas réécrit.
+        guard ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil else { return }
+        var cache = readChannelArtCache()
+        cache.entries[id] = .init(date: Date(), art: art)
+        if let data = try? JSONEncoder().encode(cache) { try? data.write(to: channelArtFile, options: .atomic) }
     }
 
     func cancelSearch() {

@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("defaultHeight") private var defaultHeight = 1080
     @AppStorage("autoplayNext") private var autoplayNext = true
     @AppStorage("hoverPreview") private var hoverPreview = true
+    @AppStorage(TVMode.key) private var tvMode = false
     @State private var rowsText = ""
     @State private var keyDraft = ""
     @State private var keySaved = APIKeyStore.hasKey
@@ -66,6 +67,15 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Lecture automatique de la suite").font(.system(size: 13.5, weight: .semibold))
                         Text("À la fin d'un épisode ou d'une vidéo, l'épisode suivant ou la vidéo suivante de la liste démarre après un compte à rebours de quelques secondes, annulable.")
+                            .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    }
+                }
+                .toggleStyle(.switch)
+                Divider().overlay(Color.white.opacity(0.1))
+                Toggle(isOn: Binding(get: { tvMode }, set: { if $0 != tvMode { TVMode.toggle() } })) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Mode TV").font(.system(size: 13.5, weight: .semibold))
+                        Text("Agrandit toute l'interface pour la lire depuis un canapé et passe la fenêtre en plein écran. Les flèches, Entrée et Échap suffisent pour tout parcourir. Raccourci : ⌃⌘T.")
                             .font(.system(size: 12)).foregroundStyle(Theme.dim)
                     }
                 }

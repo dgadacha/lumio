@@ -9,6 +9,7 @@ struct Sidebar: View {
     @EnvironmentObject var downloads: DownloadManager
     @EnvironmentObject var subscriptions: Subscriptions
     @AppStorage("sidebarCollapsed") private var collapsed = false
+    @AppStorage(TVMode.key) private var tvMode = false
 
     static let expandedWidth: CGFloat = 240
     static let collapsedWidth: CGFloat = 76
@@ -72,6 +73,15 @@ struct Sidebar: View {
 
             Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
                 .padding(.horizontal, 16).padding(.vertical, 8)
+            Button { TVMode.toggle() } label: {
+                SidebarRow(title: tvMode ? "Quitter le mode TV" : "Mode TV", selected: false, collapsed: collapsed, badge: 0) {
+                    Image(systemName: tvMode ? "tv.fill" : "tv")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(tvMode ? Theme.accent : Theme.dim)
+                }
+            }
+            .buttonStyle(.plain)
+            .help(tvMode ? "Revenir à l'affichage normal (⌃⌘T)" : "Agrandir l'interface pour un téléviseur (⌃⌘T)")
             link("Réglages", "gearshape.fill", .settings)
                 .padding(.bottom, 14)
         }
@@ -81,7 +91,8 @@ struct Sidebar: View {
         .overlay(alignment: .trailing) { Rectangle().fill(Color.white.opacity(0.07)).frame(width: 1) }
         .clipped()
         .task(id: subscriptions.channels.map(\.id)) {
-            // Les avatars des chaînes arrivent après le reste : une requête légère par chaîne.
+            // Les avatars viennent du cache disque. Seules les chaînes nouvelles ou anciennes sont
+            // redemandées, après le reste du démarrage.
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             for channel in subscriptions.channels {
                 if Task.isCancelled { return }

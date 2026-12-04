@@ -97,6 +97,9 @@ final class PaletteModel: ObservableObject {
             state.tab = .home
             state.editingHome = true
         })
+        list.append(PaletteItem(id: "tv-mode", symbol: "tv", title: TVMode.isOn ? "Quitter le mode TV" : "Passer en mode TV", subtitle: "Action") {
+            TVMode.toggle()
+        })
         for search in state.recentSearches.prefix(4) {
             list.append(PaletteItem(id: "recent-\(search)", symbol: "clock.arrow.circlepath", title: search, subtitle: "Recherche récente") {
                 state.query = search
