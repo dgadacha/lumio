@@ -524,6 +524,9 @@ final class AppState: ObservableObject {
     let history = WatchHistory()
     let local = LocalLibrary()
     let watchLater = WatchLater()
+    let queue = PlayQueue()
+    /// Panneau de la file d'attente, ouvert par-dessus la page.
+    @Published var queueOpen = false
     let subscriptions = Subscriptions()
     let artwork = ArtworkLibrary()
     private let aiCacheFile = Paths.support.appendingPathComponent("suggestions.json")
@@ -779,12 +782,15 @@ final class AppState: ObservableObject {
     // MARK: Lecture sans téléchargement
 
     /// Lit une vidéo en streaming. Si elle est déjà dans la bibliothèque, on lit le fichier local.
-    func watch(_ video: VideoSummary) async {
+    /// Renvoie vrai si la lecture a bien démarré.
+    @discardableResult
+    func watch(_ video: VideoSummary) async -> Bool {
         if let owned = library.item(forVideo: video.id), owned.playable {
+            queue.remove(video.id)
             play(owned)
-            return
+            return true
         }
-        guard streamLoading == nil else { return }
+        guard streamLoading == nil else { return false }
         streamLoading = video.id
         streamError = nil
         defer { streamLoading = nil }
@@ -792,15 +798,55 @@ final class AppState: ObservableObject {
             let loaded = try await loadDetail(video)
             guard let raw = loaded.streamURL, let url = URL(string: raw) else {
                 streamError = "YouTube ne propose pas de flux lisible directement pour cette vidéo. Vous pouvez la télécharger."
-                return
+                return false
             }
             let resume = history.entry(for: video.id)?.position ?? 0
             detail = nil
+            queueOpen = false
+            // Une vidéo qui démarre n'a plus rien à faire dans la file, d'où qu'elle ait été lancée.
+            queue.remove(video.id)
             if playerMinimized, playing != nil { pendingMini = true }
             playing = PlayableMedia(stream: loaded, url: url, startPosition: resume, upNext: nextVideo(after: video))
+            return true
         } catch {
             streamError = error.localizedDescription
+            return false
         }
+    }
+
+    // MARK: File d'attente
+
+    /// Lit la tête de la file. Une vidéo qui ne démarre pas est écartée et la suivante tente sa chance :
+    /// la file ne reste jamais bloquée sur une vidéo illisible.
+    func playQueueHead() async {
+        while let video = queue.videos.first {
+            queue.remove(video.id)
+            if await watch(video) { return }
+        }
+    }
+
+    /// Ajoute une vidéo à la file (en tête avec `next`), avec un message annulable.
+    func enqueue(_ video: VideoSummary, next: Bool = false) {
+        guard playing?.video.id != video.id else {
+            show(toast: "Cette vidéo est déjà en cours de lecture")
+            return
+        }
+        let before = queue.videos
+        queue.add(video, next: next)
+        let count = queue.videos.count
+        show(toast: next ? "Sera lue juste après" : "Ajoutée à la file d'attente (\(count))") { [weak self] in
+            self?.queue.restore(before)
+        }
+    }
+
+    func dequeue(_ video: VideoSummary) {
+        guard let index = queue.videos.firstIndex(where: { $0.id == video.id }) else { return }
+        queue.remove(video.id)
+        show(toast: "Retirée de la file d'attente") { [weak self] in self?.queue.insert(video, at: index) }
+    }
+
+    func toggleQueue(_ video: VideoSummary) {
+        if queue.contains(video.id) { dequeue(video) } else { enqueue(video) }
     }
 
     /// Vidéo qui suit celle-ci dans la liste où l'utilisateur l'a trouvée : c'est elle que le lecteur

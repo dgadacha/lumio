@@ -49,6 +49,68 @@ final class WatchLater: ObservableObject {
     }
 }
 
+// MARK: - File d'attente
+
+/// Vidéos à lire à la suite, dans l'ordre choisi. La tête de file passe avant toute autre suite
+/// proposée par le lecteur, et quitte la file dès qu'elle démarre.
+@MainActor
+final class PlayQueue: ObservableObject {
+    @Published private(set) var videos: [VideoSummary] = []
+    private let file = Paths.support.appendingPathComponent("queue.json")
+
+    init() {
+        guard let data = try? Data(contentsOf: file),
+              let decoded = try? JSONDecoder().decode([VideoSummary].self, from: data) else { return }
+        videos = decoded
+    }
+
+    private func save() {
+        guard !isTestRun, let data = try? JSONEncoder().encode(videos) else { return }
+        try? data.write(to: file, options: .atomic)
+    }
+
+    func contains(_ id: String) -> Bool { videos.contains { $0.id == id } }
+
+    /// Ajoute en fin de file, ou juste en tête (`next`). Une vidéo déjà présente est déplacée, pas doublée.
+    func add(_ video: VideoSummary, next: Bool = false) {
+        videos.removeAll { $0.id == video.id }
+        if next { videos.insert(video, at: 0) } else { videos.append(video) }
+        save()
+    }
+
+    func insert(_ video: VideoSummary, at index: Int) {
+        guard !contains(video.id) else { return }
+        videos.insert(video, at: min(max(index, 0), videos.count))
+        save()
+    }
+
+    func remove(_ id: String) {
+        guard contains(id) else { return }
+        videos.removeAll { $0.id == id }
+        save()
+    }
+
+    /// Monte (-1) ou descend (+1) une vidéo d'un rang.
+    func move(_ id: String, by step: Int) {
+        guard let index = videos.firstIndex(where: { $0.id == id }) else { return }
+        let target = index + step
+        guard videos.indices.contains(target) else { return }
+        videos.swapAt(index, target)
+        save()
+    }
+
+    func restore(_ list: [VideoSummary]) {
+        videos = list
+        save()
+    }
+
+    func clear() {
+        guard !videos.isEmpty else { return }
+        videos = []
+        save()
+    }
+}
+
 // MARK: - Abonnements
 
 struct FollowedChannel: Codable, Hashable, Identifiable {

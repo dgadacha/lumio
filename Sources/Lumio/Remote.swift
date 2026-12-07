@@ -205,8 +205,14 @@ final class RemoteControl: ObservableObject {
         case "results": return state.results
         case "subs": return state.subscriptions.feed
         case "later": return state.watchLater.videos
+        case "queue": return state.queue.videos
         default: return []
         }
+    }
+
+    /// Vidéo présente dans une des listes que le téléphone peut afficher.
+    private func known(_ id: String, in state: AppState) -> VideoSummary? {
+        (state.results + state.subscriptions.feed + state.watchLater.videos + state.queue.videos).first { $0.id == id }
     }
 
     private static func item(_ video: VideoSummary) -> [String: Any] {
@@ -230,7 +236,10 @@ final class RemoteControl: ObservableObject {
                 "error": state.searchError ?? "",
                 "stamp": "\(state.searchedQuery)|\(state.results.count)|\(state.results.first?.id ?? "")",
             ],
-            "counts": ["subs": state.subscriptions.feed.count, "later": state.watchLater.videos.count],
+            "counts": ["subs": state.subscriptions.feed.count, "later": state.watchLater.videos.count,
+                       "queue": state.queue.videos.count],
+            // Change dès que la file change, même à nombre égal (ordre, remplacement).
+            "queueStamp": state.queue.videos.map(\.id).joined(separator: ","),
             "loading": state.streamLoading != nil || state.localPreparing != nil,
         ]
         if let media = state.playing {
@@ -240,12 +249,13 @@ final class RemoteControl: ObservableObject {
                 "title": media.video.title,
                 "channel": media.video.channel ?? media.detailLine,
                 "thumb": media.isStream ? (media.video.cardImages.first { $0.scheme == "https" }?.absoluteString ?? "") : "",
-                "hasNext": media.upNext != nil || media.nextLocalPath != nil,
-                "next": media.upNext?.title ?? "",
+                "hasNext": state.queue.videos.first != nil || media.upNext != nil || media.nextLocalPath != nil,
+                "next": state.queue.videos.first?.title ?? (media.nextLocalPath == nil ? media.upNext?.title : nil) ?? "",
             ]
             if let model, model.media.id == media.id {
-                player["time"] = model.time
-                player["duration"] = model.duration
+                // Pendant un changement de vidéo, la durée peut ne pas être encore un nombre : le JSON ne l'accepte pas.
+                player["time"] = model.time.isFinite ? model.time : 0
+                player["duration"] = model.duration.isFinite ? model.duration : 0
                 player["playing"] = model.isPlaying
                 player["buffering"] = model.isBuffering
                 player["volume"] = Double(model.volume)
@@ -275,7 +285,9 @@ final class RemoteControl: ObservableObject {
         case "mute":
             player?.toggleMute()
         case "next":
-            if let media = state.playing, media.upNext != nil || media.nextLocalPath != nil { player?.playNextNow() }
+            if let media = state.playing, state.queue.videos.first != nil || media.upNext != nil || media.nextLocalPath != nil {
+                player?.playNextNow()
+            }
         case "close":
             state.playing = nil
         case "key":
@@ -292,6 +304,7 @@ final class RemoteControl: ObservableObject {
             state.detail = nil
             state.localSeries = nil
             state.localMovie = nil
+            state.queueOpen = false
             if tab == .categories { state.category = nil }
             state.tab = tab
         case "search":
@@ -301,10 +314,18 @@ final class RemoteControl: ObservableObject {
             state.runSearch()
         case "watch":
             // Seule une vidéo déjà présente dans une liste de l'app peut être lancée.
-            guard let id = value as? String,
-                  let video = (state.results + state.subscriptions.feed + state.watchLater.videos).first(where: { $0.id == id })
-            else { return false }
+            guard let id = value as? String, let video = known(id, in: state) else { return false }
             Task { await state.watch(video) }
+        case "queue", "queuenext":
+            // Même règle que pour lancer : seule une vidéo déjà listée par l'app entre dans la file.
+            guard let id = value as? String, let video = known(id, in: state) else { return false }
+            state.enqueue(video, next: command == "queuenext")
+        case "unqueue":
+            guard let id = value as? String, state.queue.contains(id) else { return false }
+            state.queue.remove(id)
+        case "playqueue":
+            guard !state.queue.videos.isEmpty else { return false }
+            Task { await state.playQueueHead() }
         case "tv":
             // Sous le pilote de test, le réglage de l'utilisateur n'est pas touché.
             if !testing { TVMode.toggle() }

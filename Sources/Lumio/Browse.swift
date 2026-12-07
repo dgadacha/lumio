@@ -40,6 +40,12 @@ struct VideoContextMenu: View {
             Label(watchLater.contains(video.id) ? "Retirer de « À regarder plus tard »" : "À regarder plus tard",
                   systemImage: watchLater.contains(video.id) ? "bookmark.slash" : "bookmark")
         }
+        Button { state.enqueue(video, next: true) } label: { Label("Lire juste après", systemImage: "text.line.first.and.arrowtriangle.forward") }
+        if state.queue.contains(video.id) {
+            Button { state.dequeue(video) } label: { Label("Retirer de la file d'attente", systemImage: "text.badge.minus") }
+        } else {
+            Button { state.enqueue(video) } label: { Label("Ajouter à la file d'attente", systemImage: "text.badge.plus") }
+        }
         if let channelID = video.channelID, let name = video.channel {
             Button { state.openChannel(id: channelID, name: name) } label: { Label("Voir la chaîne \(name)", systemImage: "person.crop.rectangle.stack") }
             Button { state.toggleFollow(id: channelID, name: name) } label: {
@@ -55,6 +61,7 @@ struct VideoCard: View {
     var width: CGFloat? = 264
     @EnvironmentObject var state: AppState
     @EnvironmentObject var watchLater: WatchLater
+    @EnvironmentObject var queue: PlayQueue
     @EnvironmentObject var subscriptions: Subscriptions
     @EnvironmentObject var history: WatchHistory
     @ObservedObject private var preview = HoverPreview.shared
@@ -217,6 +224,10 @@ struct VideoCard: View {
             quick(watchLater.contains(video.id) ? "bookmark.fill" : "bookmark",
                   watchLater.contains(video.id) ? "Retirer de « À regarder plus tard »" : "À regarder plus tard") {
                 state.toggleLater(video)
+            }
+            quick(queue.contains(video.id) ? "text.badge.checkmark" : "text.badge.plus",
+                  queue.contains(video.id) ? "Retirer de la file d'attente" : "Ajouter à la file d'attente") {
+                state.toggleQueue(video)
             }
             quick("arrow.down.to.line", "Télécharger et infos") { state.detail = video }
         }

@@ -172,6 +172,9 @@ final class PlayerModel: ObservableObject {
     @Published var flash: Flash?
     /// Appelé au début du compte à rebours, pour préparer la vidéo suivante pendant qu'il s'écoule.
     var onPrefetchNext: () -> Void = {}
+    /// Ce qui suivrait maintenant : vrai pour une vidéo, faux pour un épisode du disque, nil s'il n'y a rien.
+    /// Demandé au moment voulu, car la file d'attente peut changer pendant la lecture.
+    var nextIsVideo: () -> Bool? = { nil }
 
     struct Flash: Equatable {
         let id = UUID()
@@ -608,9 +611,9 @@ final class PlayerModel: ObservableObject {
         isPlaying = false
         controlsVisible = true
         let enabled = UserDefaults.standard.object(forKey: "autoplayNext") as? Bool ?? true
-        guard enabled, media.nextLocalPath != nil || media.upNext != nil, nextCountdown == nil else { return }
+        guard enabled, let video = nextIsVideo(), nextCountdown == nil else { return }
         onPrefetchNext()
-        nextCountdown = media.upNext != nil ? 8 : 6
+        nextCountdown = video ? 8 : 6
         countdownTask = Task { [weak self] in
             while let remaining = self?.nextCountdown, remaining > 0 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -738,6 +741,7 @@ struct PlayerView: View {
     @EnvironmentObject var library: Library
     @EnvironmentObject var local: LocalLibrary
     @EnvironmentObject var artwork: ArtworkLibrary
+    @EnvironmentObject var queue: PlayQueue
     @StateObject private var model: PlayerModel
     /// Vrai après un instant de pause : l'écran de pause se déploie.
     @State private var pauseShown = false
@@ -747,6 +751,21 @@ struct PlayerView: View {
     }
 
     private var media: PlayableMedia { model.media }
+
+    /// Vidéo qui suivra : la tête de la file d'attente d'abord, sinon celle de la liste d'origine.
+    private var nextVideo: VideoSummary? { queue.videos.first ?? media.upNext }
+    /// Épisode suivant du disque, quand la file ne passe pas devant.
+    private var nextLocal: String? { queue.videos.isEmpty ? media.nextLocalPath : nil }
+
+    private func playNext() {
+        if !queue.videos.isEmpty {
+            Task { await state.playQueueHead() }
+        } else if let next = media.nextLocalPath {
+            Task { await state.playLocal(path: next) }
+        } else if let next = media.upNext {
+            Task { await state.watch(next) }
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -828,7 +847,7 @@ struct PlayerView: View {
                 }
 
                 if pauseShown, model.failed == nil, model.nextCountdown == nil, model.panel == nil {
-                    PlayerPauseInfo(model: model, localOverview: localOverview) { next in Task { await state.watch(next) } }
+                    PlayerPauseInfo(model: model, localOverview: localOverview, next: nextVideo) { _ in playNext() }
                         .transition(.opacity)
                 }
 
@@ -882,16 +901,14 @@ struct PlayerView: View {
             }
             // L'état affiché suit ce lecteur-ci, quel que soit l'ordre dans lequel l'ancien disparaît.
             state.playerMinimized = model.isMini
-            model.onNext = {
-                if let next = media.nextLocalPath {
-                    Task { await state.playLocal(path: next) }
-                } else if let next = media.upNext {
-                    Task { await state.watch(next) }
-                }
+            model.onNext = { playNext() }
+            model.nextIsVideo = {
+                if state.queue.videos.first != nil || (media.nextLocalPath == nil && media.upNext != nil) { return true }
+                return media.nextLocalPath != nil ? false : nil
             }
             // L'analyse de la vidéo suivante prend quelques secondes : autant la faire pendant le compte à rebours.
             model.onPrefetchNext = {
-                guard let next = media.upNext else { return }
+                guard let next = state.queue.videos.first ?? (media.nextLocalPath == nil ? media.upNext : nil) else { return }
                 Task { _ = try? await state.loadDetail(next) }
             }
         }
@@ -962,8 +979,8 @@ struct PlayerView: View {
 
     private func nextCard(_ countdown: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(media.upNext == nil ? "Épisode suivant" : "Vidéo suivante") dans \(countdown) s").font(.system(size: 13.5, weight: .semibold))
-            if let next = media.upNext {
+            Text("\(nextLocal != nil ? "Épisode suivant" : "Vidéo suivante") dans \(countdown) s").font(.system(size: 13.5, weight: .semibold))
+            if nextLocal == nil, let next = nextVideo {
                 HStack(spacing: 10) {
                     Color.clear.frame(width: 96, height: 54)
                         .overlay(RemoteImage(urls: next.cardImages))
@@ -1036,12 +1053,11 @@ struct PlayerView: View {
                         .allowsHitTesting(false)
 
                     HStack(spacing: 22) {
-                        if let next = media.nextLocalPath {
-                            playerButton("forward.end", size: 23) { Task { await state.playLocal(path: next) } }
+                        if nextLocal != nil {
+                            playerButton("forward.end", size: 23) { playNext() }
                                 .help("Épisode suivant")
-                        }
-                        if let next = media.upNext {
-                            playerButton("forward.end", size: 23) { Task { await state.watch(next) } }
+                        } else if let next = nextVideo {
+                            playerButton("forward.end", size: 23) { playNext() }
                                 .help("Vidéo suivante : \(next.title)")
                         }
                         if currentSeries != nil {

@@ -479,6 +479,28 @@ enum DebugDriver {
                     // Lit en streaming le premier résultat, comme un clic sur « Regarder ».
                     if let video = state.results.first { await state.watch(video) }
                     log("watchfirst: \(state.playing?.video.title ?? "-") suite=\(state.playing?.upNext?.title ?? "-") chapitres=\(state.playing?.chapters.count ?? 0) planches=\(state.playing?.storyboard?.sheets.count ?? 0) erreur=\(state.streamError ?? "aucune")")
+                case "followresult":
+                    // followresult <n> : s'abonne à la chaîne du n-ième résultat (rien n'est écrit sous test).
+                    if let index = Int(argument), state.results.indices.contains(index),
+                       let id = state.results[index].channelID, let name = state.results[index].channel,
+                       !state.subscriptions.isFollowing(id) {
+                        state.subscriptions.toggle(id: id, name: name)
+                    }
+                    log("followresult \(argument): \(state.subscriptions.channels.count) chaîne(s)")
+                case "queue":
+                    // queue add <n> | next <n> | open | close | play | skip | state : pilote la file d'attente.
+                    let words = argument.split(separator: " ").map(String.init)
+                    let video = words.count > 1 ? Int(words[1]).flatMap { state.results.indices.contains($0) ? state.results[$0] : nil } : nil
+                    switch words.first ?? "" {
+                    case "add": if let video { state.enqueue(video) }
+                    case "next": if let video { state.enqueue(video, next: true) }
+                    case "open": state.queueOpen = true
+                    case "close": state.queueOpen = false
+                    case "play": await state.playQueueHead()
+                    case "skip": KeyRouter.shared.player?.playNextNow()
+                    default: break
+                    }
+                    log("queue \(argument): file=\(state.queue.videos.count) tête=\(state.queue.videos.first?.title.prefix(30) ?? "-") lecture=\(state.playing?.video.title.prefix(30) ?? "-") message=\(state.toast?.message ?? "-")")
                 case "remotepanel":
                     if argument != "état" { state.remotePanelOpen = argument != "off" }
                     try? await Task.sleep(nanoseconds: 600_000_000)

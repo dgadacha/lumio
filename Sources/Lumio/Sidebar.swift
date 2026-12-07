@@ -8,6 +8,7 @@ struct Sidebar: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var downloads: DownloadManager
     @EnvironmentObject var subscriptions: Subscriptions
+    @EnvironmentObject var queue: PlayQueue
     @AppStorage("sidebarCollapsed") private var collapsed = false
     @AppStorage(TVMode.key) private var tvMode = false
     @AppStorage(RemoteControl.enabledKey) private var remoteEnabled = false
@@ -74,6 +75,15 @@ struct Sidebar: View {
 
             Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
                 .padding(.horizontal, 16).padding(.vertical, 8)
+            Button { state.queueOpen = true } label: {
+                SidebarRow(title: "File d'attente", selected: false, collapsed: collapsed, badge: queue.videos.count) {
+                    Image(systemName: "text.line.first.and.arrowtriangle.forward")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(queue.videos.isEmpty ? Theme.dim : Theme.accent)
+                }
+            }
+            .buttonStyle(.plain)
+            .help("Vidéos à lire à la suite")
             Button { state.remotePanelOpen = true } label: {
                 SidebarRow(title: "Télécommande", selected: false, collapsed: collapsed, badge: 0) {
                     Image(systemName: "iphone.radiowaves.left.and.right")
@@ -115,6 +125,7 @@ struct Sidebar: View {
         if tab == .categories { state.category = nil }
         state.localSeries = nil
         state.localMovie = nil
+        state.queueOpen = false
         state.tab = tab
     }
 

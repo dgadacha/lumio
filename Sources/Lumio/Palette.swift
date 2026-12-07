@@ -97,6 +97,9 @@ final class PaletteModel: ObservableObject {
             state.tab = .home
             state.editingHome = true
         })
+        list.append(PaletteItem(id: "queue", symbol: "text.line.first.and.arrowtriangle.forward", title: "File d'attente", subtitle: "Action") {
+            state.queueOpen = true
+        })
         list.append(PaletteItem(id: "remote", symbol: "iphone.radiowaves.left.and.right", title: "Télécommande sur le téléphone", subtitle: "Action") {
             state.remotePanelOpen = true
         })

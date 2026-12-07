@@ -8,6 +8,7 @@ struct DetailOverlay: View {
     @EnvironmentObject var library: Library
     @EnvironmentObject var downloads: DownloadManager
     @EnvironmentObject var watchLater: WatchLater
+    @EnvironmentObject var queue: PlayQueue
     @EnvironmentObject var subscriptions: Subscriptions
 
     @State private var detail: VideoDetail?
@@ -147,6 +148,10 @@ struct DetailOverlay: View {
                     state.toggleLater(current)
                 }
                 .help(watchLater.contains(video.id) ? "Retirer de « À regarder plus tard »" : "À regarder plus tard")
+                IconButton(symbol: queue.contains(video.id) ? "text.badge.checkmark" : "text.badge.plus", size: 14) {
+                    state.toggleQueue(current)
+                }
+                .help(queue.contains(video.id) ? "Retirer de la file d'attente" : "Ajouter à la file d'attente")
                 IconButton(symbol: "xmark", size: 14, focusable: false) { state.detail = nil }
             }
             .padding(16)

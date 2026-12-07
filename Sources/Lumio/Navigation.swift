@@ -509,7 +509,7 @@ final class KeyRouter {
     /// Renvoie vrai si la touche n'a pas été traitée et doit suivre son chemin habituel.
     private func key(_ event: NSEvent) -> Bool {
         guard let state, inMainWindow(event) else { return true }
-        FocusNav.modalOpen = state.detail != nil || state.localSeries != nil || state.localMovie != nil
+        FocusNav.modalOpen = state.detail != nil || state.localSeries != nil || state.localMovie != nil || state.queueOpen
         let command = event.modifierFlags.contains(.command)
         let typing = event.window?.firstResponder is NSTextView
 
@@ -572,6 +572,10 @@ final class KeyRouter {
         }
 
         let nav = FocusNav.shared
+        if state.queueOpen, state.detail == nil, event.keyCode == 53 {
+            state.queueOpen = false
+            return false
+        }
         if state.detail != nil || state.localSeries != nil || state.localMovie != nil {
             // La fiche se parcourt comme une page : flèches entre ses boutons et ses épisodes, Entrée pour agir.
             switch event.keyCode {

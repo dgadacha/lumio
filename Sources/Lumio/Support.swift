@@ -16,14 +16,26 @@ enum Theme {
 // MARK: - Emplacements
 
 enum Paths {
-    static let support: URL = {
+    /// Dossier de données réel de l'app.
+    private static let home: URL = {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Lumio", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }()
 
-    static let engineDir = support.appendingPathComponent("engine", isDirectory: true)
+    /// Sous le pilote de test, `LUMIO_DEMO_DIR` fait partir l'app d'un dossier de données vide :
+    /// de quoi faire des captures d'écran sans rien montrer de la bibliothèque de l'utilisateur.
+    static let support: URL = {
+        let env = ProcessInfo.processInfo.environment
+        guard env["LUMIO_DEBUG"] != nil, let demo = env["LUMIO_DEMO_DIR"], !demo.isEmpty else { return home }
+        let url = URL(fileURLWithPath: demo, isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }()
+
+    /// Le moteur reste celui de l'app, même en démonstration.
+    static let engineDir = home.appendingPathComponent("engine", isDirectory: true)
 
     static var downloads: URL {
         if let custom = UserDefaults.standard.string(forKey: "downloadDir"), !custom.isEmpty {

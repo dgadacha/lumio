@@ -15,6 +15,7 @@ struct LumioApp: App {
                 .environmentObject(state.history)
                 .environmentObject(state.local)
                 .environmentObject(state.watchLater)
+                .environmentObject(state.queue)
                 .environmentObject(state.subscriptions)
                 .environmentObject(state.artwork)
                 .frame(minWidth: 1080, minHeight: 680)
@@ -163,6 +164,13 @@ struct RootView: View {
                         .zIndex(4)
                 }
 
+                if state.queueOpen, !playerCovers {
+                    QueuePanel()
+                        .environment(\.focusLayer, 1)
+                        .transition(.opacity)
+                        .zIndex(2)
+                }
+
                 if state.remotePanelOpen, !playerCovers {
                     RemotePanel()
                         .environment(\.focusLayer, -1)
@@ -231,6 +239,7 @@ struct RootView: View {
         .animation(.easeOut(duration: 0.2), value: state.toast)
         .animation(.easeOut(duration: 0.14), value: state.paletteOpen)
         .animation(.easeOut(duration: 0.16), value: state.remotePanelOpen)
+        .animation(.easeOut(duration: 0.16), value: state.queueOpen)
         .onAppear {
             // Au lancement, le champ de recherche ne doit pas capter le clavier : les flèches, Espace
             // et Entrée servent d'abord à parcourir les cartes.

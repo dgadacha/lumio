@@ -98,6 +98,11 @@ input.vol{--acc:#fff}
 .item .t{font-size:14px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .item .m{font-size:12px;color:var(--dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item>div:last-child{min-width:0}
+.line{display:flex;align-items:center;gap:2px}
+.line .item{flex:1;min-width:0}
+.qb{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--dim);font-size:22px;font-weight:500;line-height:1}
+.qb:active{background:var(--s1);color:#fff}
+.qall{align-self:flex-start;margin:0 0 8px 8px;padding:9px 16px;border-radius:99px;background:#fff;color:#000;font-size:13px;font-weight:700}
 .empty{text-align:center;color:var(--dim);font-size:13.5px;padding:34px 20px}
 .spin{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--s3);border-top-color:#fff;margin:34px auto;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -186,6 +191,7 @@ nav button.sel{color:#fff}
         <button data-list="results" class="sel">Résultats</button>
         <button data-list="subs">Abonnements</button>
         <button data-list="later">Plus tard</button>
+        <button data-list="queue">File</button>
       </div>
       <div class="list" id="list"></div>
     </section>
@@ -437,7 +443,8 @@ nav button.sel{color:#fff}
   }
   function syncList(force) {
     if (!state || $('viewBrowse').hidden) return;
-    var stamp = listName === 'results' ? 'r|' + state.search.stamp + '|' + state.search.busy : listName + '|' + state.counts[listName];
+    var stamp = listName === 'results' ? 'r|' + state.search.stamp + '|' + state.search.busy
+      : listName === 'queue' ? 'q|' + state.queueStamp : listName + '|' + state.counts[listName];
     if (!force && stamp === listStamp) return;
     listStamp = stamp;
     if (listName === 'results') {
@@ -449,14 +456,36 @@ nav button.sel{color:#fff}
     api('/api/list?name=' + wanted).then(function (data) {
       if (wanted !== listName) return;
       if (!data.items.length) {
-        return message(wanted === 'results' ? 'Aucun résultat.' : wanted === 'subs' ? 'Aucune vidéo de vos abonnements pour l\'instant.' : 'Rien dans « À regarder plus tard ».');
+        return message(wanted === 'results' ? 'Aucun résultat.' : wanted === 'subs' ? 'Aucune vidéo de vos abonnements pour l\'instant.'
+          : wanted === 'queue' ? 'La file d\'attente est vide. Touchez + sur une vidéo pour l\'y ajouter.' : 'Rien dans « À regarder plus tard ».');
       }
       var list = $('list');
       list.textContent = '';
-      data.items.forEach(function (item) { list.appendChild(row(item)); });
+      if (wanted === 'queue') {
+        var all = document.createElement('button');
+        all.className = 'qall';
+        all.textContent = 'Tout lire';
+        all.addEventListener('click', function () {
+          send('playqueue').then(function (next) { if (next) { toast('Lancement sur l\'écran…'); show('remote'); } });
+        });
+        list.appendChild(all);
+      }
+      data.items.forEach(function (item) { list.appendChild(row(item, wanted === 'queue')); });
     }).catch(function () {});
   }
-  function row(item) {
+  function row(item, queued) {
+    var line = document.createElement('div');
+    line.className = 'line';
+    var side = document.createElement('button');
+    side.className = 'qb';
+    side.textContent = queued ? '−' : '+';
+    side.setAttribute('aria-label', queued ? 'Retirer de la file d\'attente' : 'Ajouter à la file d\'attente');
+    side.addEventListener('click', function () {
+      send(queued ? 'unqueue' : 'queue', item.id).then(function (next) {
+        if (!next) return;
+        if (queued) syncList(true); else toast('Ajoutée à la file (' + next.counts.queue + ')');
+      });
+    });
     var button = document.createElement('button');
     button.className = 'item';
     var thumb = document.createElement('div');
@@ -479,7 +508,8 @@ nav button.sel{color:#fff}
     button.addEventListener('click', function () {
       send('watch', item.id).then(function (next) { if (next) { toast('Lancement sur l\'écran…'); show('remote'); } });
     });
-    return button;
+    line.appendChild(button); line.appendChild(side);
+    return line;
   }
 
   poll();

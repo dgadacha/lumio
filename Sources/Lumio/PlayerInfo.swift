@@ -157,6 +157,8 @@ struct PlayerPauseInfo: View {
     @ObservedObject var model: PlayerModel
     /// Résumé de l'épisode ou du film, pour un fichier du disque.
     let localOverview: String?
+    /// Vidéo qui suivra (tête de la file d'attente, ou suite de la liste d'origine).
+    var next: VideoSummary? = nil
     let playNext: (VideoSummary) -> Void
 
     private var media: PlayableMedia { model.media }
@@ -217,7 +219,7 @@ struct PlayerPauseInfo: View {
             .padding(.bottom, 150)
             .allowsHitTesting(false)
 
-            if let next = media.upNext {
+            if let next {
                 Button { playNext(next) } label: {
                     HStack(spacing: 12) {
                         Color.clear.frame(width: 128, height: 72)
