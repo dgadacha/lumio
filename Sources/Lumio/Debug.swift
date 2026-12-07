@@ -443,6 +443,9 @@ enum DebugDriver {
                     var waited = 0.0
                     while !preview.playing, waited < 25 { try? await Task.sleep(nanoseconds: 250_000_000); waited += 0.25 }
                     log("hoverpreview: lecture=\(preview.playing) après \(waited) s, muet=\(preview.player?.isMuted ?? false)")
+                case "featured":
+                    // Titre et raison de la vidéo à la une, sans rien afficher de plus.
+                    log("featured: [\(state.featured?.channel ?? "-")] \(state.featured?.title ?? "-") | raison=\(state.featuredReason ?? "aucune")")
                 case "trailer":
                     // État de la bande-annonce du bandeau d'accueil.
                     log("trailer \(argument): active=\(HoverPreview.shared.activeKey != nil) lecture=\(HoverPreview.shared.playing) muet=\(HoverPreview.shared.player?.isMuted ?? true) temps=\(Int(HoverPreview.shared.player?.currentTime().seconds ?? 0))s")

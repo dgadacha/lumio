@@ -427,6 +427,8 @@ final class AppState: ObservableObject {
     @Published var tab: Tab = .home
     @Published var rows: [HomeRow] = []
     @Published var featured: VideoSummary?
+    /// Pourquoi cette vidéo est à la une (« Nouveau chez … »), quand le choix est personnel.
+    @Published var featuredReason: String?
     @Published var loadingHome = false
     @Published var homeError: String?
 
@@ -566,6 +568,8 @@ final class AppState: ObservableObject {
         }
         scheduleEngineChecks()
         loadCachedSuggestions()
+        // Une fois l'accueil, les abonnements et les suggestions relus du disque.
+        if !rows.isEmpty { pickFeatured() }
         startRouteTracking()
         KeyRouter.shared.install(self)
         RemoteControl.shared.install(self)
@@ -661,10 +665,66 @@ final class AppState: ObservableObject {
         guard let data = try? Data(contentsOf: homeCache),
               let cache = try? JSONDecoder().decode(HomeCache.self, from: data) else { return }
         rows = cache.rows
-        pickFeatured()
     }
 
+    /// Choisit la vidéo « À la une » d'après ce que vous regardez, sans rien demander au réseau.
+    /// Chaque vidéo pas encore vue reçoit une note : chaîne suivie, chaîne souvent regardée,
+    /// suggestion tirée de votre historique, recherche récente. Le tirage se fait parmi les mieux
+    /// notées, pour que l'accueil varie d'une ouverture à l'autre. Sans rien de personnel à proposer,
+    /// on retombe sur la première rangée de l'accueil.
     private func pickFeatured() {
+        struct Candidate { let video: VideoSummary; var score: Double; var reason: String }
+        func channelKey(_ video: VideoSummary) -> String? { video.channelID ?? video.channel?.lowercased() }
+
+        // Ce que vous regardez : les chaînes de l'historique et de la bibliothèque, les plus récentes d'abord.
+        var affinity: [String: Double] = [:]
+        for (index, entry) in history.entries.sorted(by: { $0.date > $1.date }).prefix(60).enumerated() {
+            guard let key = channelKey(entry.video) else { continue }
+            affinity[key, default: 0] += index < 15 ? 1.5 : 1
+        }
+        for item in library.items {
+            guard let key = item.channel?.lowercased() else { continue }
+            affinity[key, default: 0] += 0.5
+        }
+        let seen = history.watched.union(history.entries.map(\.video.id)).union(library.items.map(\.videoID))
+
+        var pool: [String: Candidate] = [:]
+        func add(_ videos: [VideoSummary], base: Double, reason: (VideoSummary) -> String) {
+            for video in videos where !seen.contains(video.id) {
+                // Un bandeau met en avant une vraie vidéo, pas un format court.
+                if let duration = video.duration, duration < 180 { continue }
+                var score = base
+                var why = reason(video)
+                let watched = [video.channelID, video.channel?.lowercased()].compactMap { $0 }.compactMap { affinity[$0] }.max() ?? 0
+                if watched > 0 {
+                    score += min(watched, 6)
+                    if base < 3, let channel = video.channel { why = "Parce que vous regardez \(channel)" }
+                }
+                if let existing = pool[video.id], existing.score >= score { continue }
+                pool[video.id] = Candidate(video: video, score: score, reason: why)
+            }
+        }
+        let now = Date().timeIntervalSince1970
+        let fresh = subscriptions.feed.filter { $0.publishedAt.map { now - $0 < 14 * 86400 } ?? true }
+        add(fresh, base: 4) { "Nouveau chez \($0.channel ?? "vos abonnements")" }
+        add(aiRows.flatMap(\.items), base: 2.5) { _ in "Suggéré d'après ce que vous regardez" }
+        for row in rows {
+            let searched = row.title.hasPrefix("Parce que")
+            add(row.items, base: searched ? 1.5 : 0) { _ in searched ? row.title : "" }
+        }
+
+        let ranked = pool.values.filter { $0.score > 0 }.sorted { $0.score > $1.score }
+        if let best = ranked.first {
+            // Parmi celles qui se valent à peu près, une au hasard, mais pas la même que la fois d'avant.
+            var top = ranked.prefix(8).filter { $0.score >= best.score - 2.5 }
+            if top.count > 1 { top.removeAll { $0.video.id == featured?.id } }
+            if let pick = top.randomElement() {
+                featured = pick.video
+                featuredReason = pick.reason.isEmpty ? nil : pick.reason
+                return
+            }
+        }
+        featuredReason = nil
         featured = rows.first(where: { !$0.title.hasPrefix("Parce que") })?.items.prefix(6).randomElement()
             ?? rows.first?.items.first
     }

@@ -100,6 +100,10 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
   commandes du lecteur, sous-titres) grandit d'un même facteur, calculé d'après la taille de
   l'écran, et la fenêtre passe en plein écran. Il s'active par le bouton « Mode TV » du menu latéral,
   `⌃⌘T`, la palette ou les Réglages ; les flèches, Entrée et Échap suffisent ensuite pour tout parcourir.
+- **À la une, d'après ce que vous regardez** : la vidéo mise en avant sur l'accueil est choisie parmi
+  les nouveautés de vos abonnements, les suggestions tirées de votre historique, les chaînes que vous
+  regardez souvent et votre dernière recherche, en écartant ce que vous avez déjà vu et les formats
+  courts. La raison s'affiche à côté de « À la une ». Le choix se fait sur ce Mac, sans requête de plus.
 - **Bande-annonce à la une** : sur l'accueil, la vidéo « À la une » se met à jouer en muet derrière
   son titre deux secondes après l'affichage, pendant une minute, puis l'image fixe revient. Elle
   s'arrête dès qu'on fait défiler la page, qu'une fiche s'ouvre ou qu'une lecture démarre, et ne

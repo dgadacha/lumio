@@ -607,10 +607,18 @@ struct HeroView: View {
             LinearGradient(colors: [.clear, Theme.bg.opacity(0.6), Theme.bg], startPoint: .center, endPoint: .bottom)
 
             VStack(alignment: .leading, spacing: 14) {
-                Text("À LA UNE")
-                    .font(.system(size: 11.5, weight: .heavy))
-                    .kerning(3)
-                    .foregroundStyle(Theme.accent)
+                HStack(spacing: 10) {
+                    Text("À LA UNE")
+                        .font(.system(size: 11.5, weight: .heavy))
+                        .kerning(3)
+                        .foregroundStyle(Theme.accent)
+                    if let reason = state.featuredReason, state.featured?.id == video.id {
+                        Text(reason)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(1)
+                    }
+                }
                 Text(video.title)
                     .font(.system(size: 42, weight: .heavy))
                     .lineLimit(3)
