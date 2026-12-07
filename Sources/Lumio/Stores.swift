@@ -422,7 +422,7 @@ final class DownloadManager: ObservableObject {
 
 @MainActor
 final class AppState: ObservableObject {
-    enum Tab: Hashable { case home, subscriptions, categories, local, anime, search, library, downloads, settings }
+    enum Tab: Hashable { case home, subscriptions, categories, local, search, library, downloads, settings }
 
     @Published var tab: Tab = .home
     @Published var rows: [HomeRow] = []
@@ -479,12 +479,6 @@ final class AppState: ObservableObject {
     @Published var localMovie: LocalMovie?
     /// Chemin du fichier local en cours de préparation à la lecture.
     @Published var localPreparing: String?
-    /// Animé dont la fiche est ouverte (onglet Animés, serveur Kuro).
-    @Published var animeDetail: Anime?
-    /// Épisode d'animé dont les sources sont demandées à Kuro (« idAniList-numéro »).
-    @Published var animePreparing: String?
-    /// Serveurs déjà essayés sans succès, par épisode : « Essayer un autre serveur » passe au suivant.
-    var animeFailedServers: [String: Set<String>] = [:]
     private var localProcess: Process?
     private var localCancelled = false
 
@@ -530,7 +524,6 @@ final class AppState: ObservableObject {
     let watchLater = WatchLater()
     let subscriptions = Subscriptions()
     let artwork = ArtworkLibrary()
-    let anime = AnimeLibrary()
     private let aiCacheFile = Paths.support.appendingPathComponent("suggestions.json")
     private var detailCache: [String: VideoDetail] = [:]
     private var detailTasks: [String: Task<VideoDetail, Error>] = [:]

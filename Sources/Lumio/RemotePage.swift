@@ -169,7 +169,6 @@ nav button.sel{color:#fff}
         <button class="chip" data-tab="subscriptions">Abonnements</button>
         <button class="chip" data-tab="categories">Catégories</button>
         <button class="chip" data-tab="local">Films et séries</button>
-        <button class="chip" data-tab="anime">Animés</button>
         <button class="chip" data-tab="library">Bibliothèque</button>
         <button class="chip" data-tab="downloads">Téléchargements</button>
       </div>

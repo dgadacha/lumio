@@ -45,7 +45,6 @@ struct Sidebar: View {
                 link("Mes abonnements", "person.2.fill", .subscriptions)
                 link("Catégories", "square.grid.2x2.fill", .categories)
                 link("Films et séries", "film.stack.fill", .local)
-                link("Animés", "sparkles.tv.fill", .anime)
                 link("Ma bibliothèque", "books.vertical.fill", .library)
                 link("Téléchargements", "arrow.down.circle.fill", .downloads, badge: downloads.activeCount)
             }
@@ -116,7 +115,6 @@ struct Sidebar: View {
         if tab == .categories { state.category = nil }
         state.localSeries = nil
         state.localMovie = nil
-        state.animeDetail = nil
         state.tab = tab
     }
 

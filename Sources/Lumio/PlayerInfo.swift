@@ -46,13 +46,13 @@ struct PlayerTopInfo: View {
     /// Ligne de détails : vues, année, définition affichée, vitesse si elle n'est pas normale.
     private var facts: [String] {
         var list: [String] = []
-        if media.localPath != nil || media.isAnime { list.append(media.detailLine) }
+        if media.localPath != nil { list.append(media.detailLine) }
         let views = Fmt.views(video.viewCount)
         if !views.isEmpty { list.append(views) }
         let year = Fmt.year(media.uploadDate)
         if !year.isEmpty { list.append(year) }
         if model.videoHeight > 0 { list.append("\(model.videoHeight)p") }
-        if media.isStream || media.isAnime { list.append("Streaming") } else if case .library = media.source { list.append("Hors ligne") }
+        if media.isStream { list.append("Streaming") } else if case .library = media.source { list.append("Hors ligne") }
         if model.rate != 1 { list.append("×\(String(format: "%g", model.rate))") }
         return list
     }

@@ -18,7 +18,6 @@ struct Route: Equatable {
     var detail: VideoSummary?
     var localSeries: LocalSeries?
     var localMovie: LocalMovie?
-    var animeDetail: Anime?
 
     func samePage(as other: Route) -> Bool {
         tab == other.tab && category?.id == other.category?.id && (tab != .search || searchedQuery == other.searchedQuery)
@@ -28,7 +27,7 @@ struct Route: Equatable {
 extension AppState {
     var currentRoute: Route {
         Route(tab: tab, category: tab == .categories ? category : nil, searchedQuery: searchedQuery, results: results,
-              detail: detail, localSeries: localSeries, localMovie: localMovie, animeDetail: animeDetail)
+              detail: detail, localSeries: localSeries, localMovie: localMovie)
     }
 
     /// Suit les changements de page. Plusieurs modifications faites d'un même geste (fermer la fiche,
@@ -84,7 +83,6 @@ extension AppState {
         detail = route.detail
         localSeries = route.localSeries
         localMovie = route.localMovie
-        animeDetail = route.animeDetail
         syncHistoryFlags()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.restoringRoute = false }
     }
@@ -473,7 +471,7 @@ final class KeyRouter {
             if event.keyCode == 53 { event.window?.makeFirstResponder(nil); return false }
             // Flèche bas depuis le champ de recherche : on descend dans les cartes.
             if event.keyCode == 125, state.tab != .settings, !playerCovers,
-               state.detail == nil, state.localSeries == nil, state.localMovie == nil, state.animeDetail == nil {
+               state.detail == nil, state.localSeries == nil, state.localMovie == nil {
                 event.window?.makeFirstResponder(nil)
                 return !FocusNav.shared.move(.down)
             }
@@ -487,19 +485,14 @@ final class KeyRouter {
             return false
         }
 
-        if state.detail != nil || state.localSeries != nil || state.localMovie != nil || state.animeDetail != nil {
+        if state.detail != nil || state.localSeries != nil || state.localMovie != nil {
             switch event.keyCode {
             case 53:
                 state.detail = nil
                 state.localSeries = nil
                 state.localMovie = nil
-                state.animeDetail = nil
                 return false
             case 36, 76, 49:
-                if let anime = state.animeDetail {
-                    Task { await state.playAnimeResume(anime) }
-                    return false
-                }
                 guard let video = state.detail else { return true }
                 Task { await state.watch(video) }
                 return false

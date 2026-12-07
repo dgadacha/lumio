@@ -17,7 +17,6 @@ struct LumioApp: App {
                 .environmentObject(state.watchLater)
                 .environmentObject(state.subscriptions)
                 .environmentObject(state.artwork)
-                .environmentObject(state.anime)
                 .frame(minWidth: 1080, minHeight: 680)
                 .preferredColorScheme(.dark)
         }
@@ -139,7 +138,6 @@ struct RootView: View {
                                     CategoriesView()
                                 }
                             case .local: LocalLibraryView()
-                            case .anime: AnimeTabView()
                             case .search: SearchView()
                             case .library: LibraryView()
                             case .downloads: DownloadsView()
@@ -177,13 +175,6 @@ struct RootView: View {
                         .zIndex(2)
                 }
 
-                if let anime = state.animeDetail {
-                    AnimeDetailOverlay(anime: anime)
-                        .id(anime.id)
-                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
-                        .zIndex(2)
-                }
-
                 if let video = state.detail {
                     DetailOverlay(video: video)
                         .id(video.id)
@@ -210,17 +201,7 @@ struct RootView: View {
             ZStack(alignment: .bottom) {
                 Color.clear.allowsHitTesting(false)
                 // Préparation d'un fichier local : visible et annulable, même si elle ne dure qu'un instant.
-                if state.animePreparing != nil, state.playing == nil {
-                    HStack(spacing: 12) {
-                        ProgressView().controlSize(.small)
-                        Text("Kuro cherche l'épisode…").font(.system(size: 13, weight: .semibold))
-                    }
-                    .padding(.horizontal, 18).padding(.vertical, 10)
-                    .background(Theme.surface2, in: Capsule())
-                    .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
-                    .padding(.bottom, 28)
-                    .transition(.opacity)
-                } else if state.localPreparing != nil, state.playing == nil {
+                if state.localPreparing != nil, state.playing == nil {
                     HStack(spacing: 12) {
                         ProgressView().controlSize(.small)
                         Text("Préparation de la lecture…").font(.system(size: 13, weight: .semibold))
@@ -252,7 +233,6 @@ struct RootView: View {
         .animation(.easeOut(duration: 0.22), value: state.detail)
         .animation(.easeOut(duration: 0.22), value: state.localSeries)
         .animation(.easeOut(duration: 0.22), value: state.localMovie)
-        .animation(.easeOut(duration: 0.22), value: state.animeDetail)
         .animation(.easeOut(duration: 0.25), value: state.playing)
         .alert("Lecture impossible", isPresented: Binding(get: { state.streamError != nil }, set: { if !$0 { state.streamError = nil } })) {
             Button("OK", role: .cancel) {}

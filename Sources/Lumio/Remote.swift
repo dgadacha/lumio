@@ -197,7 +197,7 @@ final class RemoteControl: ObservableObject {
 
     private static let tabs: [String: AppState.Tab] = [
         "home": .home, "subscriptions": .subscriptions, "categories": .categories,
-        "local": .local, "anime": .anime, "library": .library, "downloads": .downloads,
+        "local": .local, "library": .library, "downloads": .downloads,
     ]
 
     private func list(named name: String, in state: AppState) -> [VideoSummary] {
@@ -240,7 +240,7 @@ final class RemoteControl: ObservableObject {
                 "title": media.video.title,
                 "channel": media.video.channel ?? media.detailLine,
                 "thumb": media.isStream ? (media.video.cardImages.first { $0.scheme == "https" }?.absoluteString ?? "") : "",
-                "hasNext": media.hasNext,
+                "hasNext": media.upNext != nil || media.nextLocalPath != nil,
                 "next": media.upNext?.title ?? "",
             ]
             if let model, model.media.id == media.id {
@@ -275,7 +275,7 @@ final class RemoteControl: ObservableObject {
         case "mute":
             player?.toggleMute()
         case "next":
-            if let media = state.playing, media.hasNext { player?.playNextNow() }
+            if let media = state.playing, media.upNext != nil || media.nextLocalPath != nil { player?.playNextNow() }
         case "close":
             state.playing = nil
         case "key":
@@ -292,7 +292,6 @@ final class RemoteControl: ObservableObject {
             state.detail = nil
             state.localSeries = nil
             state.localMovie = nil
-            state.animeDetail = nil
             if tab == .categories { state.category = nil }
             state.tab = tab
         case "search":
