@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.dgadacha.Lumio</id>
+  <name>Lumio</name>
+  <summary>Client YouTube local, pensé comme une plateforme de streaming</summary>
+  <summary xml:lang="en">A local YouTube client that feels like a streaming service</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Parcourez un catalogue en rangées, regardez tout de suite en streaming ou téléchargez dans le format de votre choix pour regarder hors ligne.</p>
+  </description>
+  <launchable type="desktop-id">io.github.dgadacha.Lumio.desktop</launchable>
+  <url type="homepage">https://github.com/dgadacha/lumio</url>
+  <url type="help">https://dgadacha.github.io/lumio/</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-07"/>
+  </releases>
+</component>

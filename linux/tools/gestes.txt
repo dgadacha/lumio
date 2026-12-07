@@ -1,0 +1,67 @@
+# Second parcours : vrais clics et vraies touches (xdotool), qualité, sous-titres, corbeille.
+wait engine 240
+wait home 120
+sleep 2
+# Clic sur la première carte de la première rangée : la fiche s'ouvre.
+xdo mousemove 380 610 click 1
+sleep 1
+expect page == "detail"
+wait detail 150
+# Échap referme la fiche.
+xdo key Escape
+sleep 1
+expect page == "main"
+# Recherche tapée au clavier : Ctrl+F, texte, Entrée.
+xdo key ctrl+f
+xdo type --delay 30 Big Buck Bunny Blender Foundation
+xdo key Return
+wait search 120
+expect tab == "search"
+open 0
+wait detail 150
+# Clic sur « Regarder ».
+xdo mousemove 655 202 click 1
+wait playing 90
+expect player["stream"] and player["audio"] >= 1
+# Espace met en pause, Espace relance.
+xdo mousemove 700 400
+xdo key space
+sleep 1
+expect player["paused"]
+xdo key space
+sleep 1
+expect not player["paused"]
+# (Le plein écran demande un gestionnaire de fenêtres, absent de l'écran virtuel : non vérifié ici.)
+# Sous-titres à la demande.
+subtitle 1
+sleep 6
+expect player["subs"] >= 1 or player["remote_subs"] == 0
+reveal
+shot /out/g-1-sous-titres.png
+# Autre définition : la lecture reprend au même endroit.
+quality 360
+sleep 6
+expect player["quality"].startswith("360p") and player["position"] > 3
+state
+# Échap ferme le lecteur et revient à la fiche.
+xdo key Escape
+sleep 1
+expect page == "detail" and player is None
+option kind audio
+option audio_format mp3
+download
+wait downloads 240
+expect library[0][0] == "Audio MP3" and library[0][2]
+tab library
+play-library 0
+wait playing 30
+close-player
+sleep 1
+trash 0
+sleep 1
+expect library == []
+tab home
+sleep 1
+shot /out/g-2-accueil-reprendre.png
+state
+quit

@@ -1,0 +1,40 @@
+# Parcours d'essai : accueil, recherche, fiche, streaming, téléchargement, bibliothèque.
+wait engine 240
+wait home 120
+state
+shot /out/1-accueil.png
+search Big Buck Bunny Blender Foundation
+wait search 120
+shot /out/2-recherche.png
+open 0
+wait detail 150
+shot /out/3-fiche.png
+watch
+wait playing 90
+sleep 3
+reveal
+shot /out/4-lecteur.png
+key right
+sleep 2
+state
+close-player
+sleep 1
+option height 144
+shot /out/5-options.png
+download
+wait downloads 240
+state
+tab downloads
+shot /out/6-telechargements.png
+tab library
+shot /out/7-bibliotheque.png
+play-library 0
+wait playing 30
+reveal
+shot /out/8-lecture-locale.png
+state
+close-player
+sleep 1
+tab settings
+shot /out/9-reglages.png
+quit

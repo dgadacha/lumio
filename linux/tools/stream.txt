@@ -1,0 +1,11 @@
+wait engine 240
+search Big Buck Bunny Blender Foundation
+wait search 60
+open 0
+wait detail 60
+watch
+wait playing 60
+sleep 3
+shot /out/4-lecteur.png
+state
+quit

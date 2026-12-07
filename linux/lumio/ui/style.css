@@ -1,0 +1,78 @@
+/* Direction artistique de Lumio : fond #0B0B0D, surfaces #18181B, accent #FA3C20. */
+@define-color accent_bg_color #FA3C20;
+@define-color accent_color #FF6A52;
+@define-color accent_fg_color #ffffff;
+@define-color window_bg_color #0B0B0D;
+@define-color window_fg_color #ffffff;
+@define-color view_bg_color #0B0B0D;
+@define-color headerbar_bg_color #0B0B0D;
+@define-color headerbar_backdrop_color #0B0B0D;
+@define-color headerbar_shade_color transparent;
+@define-color headerbar_border_color transparent;
+@define-color card_bg_color #18181B;
+@define-color popover_bg_color #1E1E22;
+@define-color dialog_bg_color #18181B;
+@define-color sidebar_bg_color #0B0B0D;
+
+window, .background { background-color: #0B0B0D; color: white; }
+.dim { color: alpha(white, 0.62); }
+.faint { color: alpha(white, 0.38); }
+
+.sidebar { background-color: #0B0B0D; border-right: 1px solid alpha(white, 0.06); }
+.sidebar list { background: transparent; }
+.sidebar row { border-radius: 8px; margin: 1px 8px; padding: 9px 10px; color: alpha(white, 0.62); font-weight: 600; }
+.sidebar row:hover { background-color: alpha(white, 0.06); color: white; }
+.sidebar row:selected { background-color: alpha(white, 0.10); color: white; }
+.wordmark { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; color: #FA3C20; }
+.badge-count { background-color: #FA3C20; color: white; border-radius: 9px; padding: 0 7px; font-size: 11px; font-weight: 700; }
+
+.page-title { font-size: 26px; font-weight: 800; }
+.row-title { font-size: 18px; font-weight: 700; }
+.section-title { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: alpha(white, 0.38); }
+
+button.card { background: transparent; border: none; box-shadow: none; padding: 6px; border-radius: 10px; }
+button.card:hover { background-color: alpha(white, 0.06); }
+button.card:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+.card-title { font-size: 13px; font-weight: 600; }
+.card-sub { font-size: 12px; color: alpha(white, 0.62); }
+.duration { background-color: alpha(black, 0.78); color: white; font-size: 11px; font-weight: 700; border-radius: 4px; padding: 1px 5px; margin: 6px; }
+.seen { background-color: alpha(black, 0.78); color: white; font-size: 11px; font-weight: 700; border-radius: 4px; padding: 1px 6px; margin: 6px; }
+progressbar.thin trough { min-height: 3px; background-color: alpha(white, 0.25); border-radius: 0; }
+progressbar.thin progress { min-height: 3px; background-color: #FA3C20; border-radius: 0; }
+
+.hero-shade { background-image: linear-gradient(to top, #0B0B0D 0%, alpha(#0B0B0D, 0.75) 35%, alpha(#0B0B0D, 0) 75%),
+                                linear-gradient(to right, alpha(#0B0B0D, 0.8) 0%, alpha(#0B0B0D, 0) 60%); }
+.hero-kicker { font-size: 12px; font-weight: 800; letter-spacing: 1.5px; color: #FA3C20; }
+.hero-title { font-size: 34px; font-weight: 800; }
+
+button.primary { background-color: white; color: black; font-weight: 700; font-size: 15px; padding: 9px 22px; border-radius: 6px; }
+button.primary:hover { background-color: alpha(white, 0.85); }
+button.primary:disabled { background-color: alpha(white, 0.35); }
+button.accent { background-color: #FA3C20; color: white; font-weight: 700; font-size: 15px; padding: 9px 22px; border-radius: 6px; }
+button.accent:hover { background-color: #FF5238; }
+button.secondary { background-color: alpha(white, 0.12); color: white; font-weight: 700; font-size: 15px; padding: 9px 22px; border-radius: 6px; }
+button.secondary:hover { background-color: alpha(white, 0.2); }
+
+button.chip { background-color: alpha(white, 0.09); color: white; border: 1px solid alpha(white, 0.14); border-radius: 999px; padding: 5px 13px; font-size: 13px; font-weight: 600; min-height: 0; }
+button.chip:checked { background-color: white; color: black; border-color: transparent; }
+button.chip:disabled { opacity: 0.3; }
+.chip-detail { font-size: 11px; font-weight: 400; opacity: 0.7; }
+
+.panel { background-color: #18181B; border-radius: 12px; padding: 16px; }
+.banner { background-color: #18181B; border-radius: 10px; padding: 10px 14px; }
+.error { color: #FF8A75; }
+
+.player { background-color: black; }
+.player-top { background-image: linear-gradient(to bottom, alpha(black, 0.75), alpha(black, 0)); padding: 14px 18px 40px 18px; }
+.player-bottom { background-image: linear-gradient(to top, alpha(black, 0.85), alpha(black, 0)); padding: 40px 18px 12px 18px; }
+.player-title { font-size: 18px; font-weight: 700; }
+.player button { color: white; }
+.player scale trough { background-color: alpha(white, 0.25); min-height: 4px; }
+.player scale highlight { background-color: #FA3C20; min-height: 4px; }
+.player scale slider { background-color: white; min-width: 12px; min-height: 12px; margin: -5px; }
+.osd-flash { background-color: alpha(black, 0.6); color: white; border-radius: 12px; padding: 12px 20px; font-size: 18px; font-weight: 700; }
+.time { font-feature-settings: "tnum"; font-size: 13px; }
+
+.download-row { background-color: #18181B; border-radius: 10px; padding: 12px; }
+textview.rows, textview.rows text { background-color: #18181B; color: white; }
+textview.rows { border-radius: 8px; padding: 8px; }

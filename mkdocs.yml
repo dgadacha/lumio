@@ -52,6 +52,7 @@ nav:
   - Accueil: index.md
   - Prise en main:
       - Installer Lumio: wiki/installer.md
+      - Lumio sous Linux: wiki/linux.md
       - Premiers pas: wiki/premiers-pas.md
       - Mettre à jour ou désinstaller: wiki/mise-a-jour.md
   - Regarder:

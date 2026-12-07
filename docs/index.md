@@ -19,6 +19,7 @@ Ce manuel explique comment l'installer, puis comment s'en servir au quotidien.
 ## Prise en main
 
 - [Installer Lumio](wiki/installer.md) : ce qu'il faut, les trois commandes, le premier lancement.
+- [Lumio sous Linux](wiki/linux.md) : la version pour Ubuntu et Debian, ce qu'elle fait déjà et comment l'installer.
 - [Premiers pas](wiki/premiers-pas.md) : chercher, regarder, télécharger.
 - [Mettre à jour ou désinstaller](wiki/mise-a-jour.md)
 

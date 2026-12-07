@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Lumio
+GenericName=Client YouTube
+GenericName[en]=YouTube client
+Comment=Parcourir YouTube en rangées, regarder en streaming ou télécharger pour plus tard
+Comment[en]=Browse YouTube in rows, stream right away or download for later
+Exec=lumio
+Icon=io.github.dgadacha.Lumio
+Terminal=false
+Categories=AudioVideo;Video;Player;GTK;
+Keywords=youtube;vidéo;video;streaming;téléchargement;download;yt-dlp;
+StartupNotify=true
+StartupWMClass=io.github.dgadacha.Lumio
