@@ -180,7 +180,7 @@ struct LocalCard: View {
         .scaleEffect(hover ? 1.05 : 1)
         .zIndex(hover ? 1 : 0)
         .animation(.spring(response: 0.28, dampingFraction: 0.78), value: hover)
-        .onHover { hover = $0 }
+        .onHover { hover = $0 && !FocusNav.shared.pointerParked }
         .contextMenu {
             Button("Afficher dans le Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
@@ -616,7 +616,7 @@ struct LocalEpisodeRow: View {
         }
         .buttonStyle(.plain)
         .disabled(state.localPreparing != nil)
-        .onHover { hover = $0 }
+        .onHover { hover = $0 && !FocusNav.shared.pointerParked }
         .keyFocusable(radius: 8, enabled: state.localPreparing == nil) { Task { await state.playLocal(path: episode.path) } }
         .task(id: episode.path) { duration = await MediaInspector.shared.probe(episode.path)?.duration ?? 0 }
         .contextMenu {
@@ -729,6 +729,6 @@ struct CandidateRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hover = $0 }
+        .onHover { hover = $0 && !FocusNav.shared.pointerParked }
     }
 }

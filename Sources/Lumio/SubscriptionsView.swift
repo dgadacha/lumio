@@ -163,7 +163,7 @@ private struct ChannelChip: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hover = $0 }
+        .onHover { hover = $0 && !FocusNav.shared.pointerParked }
         .help("Voir la chaîne \(channel.name)")
         .contextMenu {
             Button("Voir la chaîne") { state.openChannel(id: channel.id, name: channel.name) }

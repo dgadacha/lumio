@@ -208,7 +208,7 @@ struct CategoryTile: View {
         .buttonStyle(.plain)
         .scaleEffect(hover ? 1.04 : 1)
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: hover)
-        .onHover { hover = $0 }
+        .onHover { hover = $0 && !FocusNav.shared.pointerParked }
     }
 }
 

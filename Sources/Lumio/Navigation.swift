@@ -224,9 +224,23 @@ final class FocusNav: ObservableObject {
     }
 
     /// Déplace la sélection vers la carte voisine. Renvoie faux s'il n'y a aucune carte à l'écran.
+    /// Où se trouvait le pointeur à la dernière flèche. Tant qu'il n'a pas bougé, il ne compte pas :
+    /// une carte qui défile dessous ne doit pas grossir ni lancer son aperçu sous le contour de sélection.
+    private var parkedAt: CGPoint?
+
+    var pointerParked: Bool {
+        guard let parkedAt else { return false }
+        let now = NSEvent.mouseLocation
+        if hypot(now.x - parkedAt.x, now.y - parkedAt.y) < 3 { return true }
+        self.parkedAt = nil
+        return false
+    }
+
     @discardableResult
     func move(_ direction: Direction, retry: Bool = true) -> Bool {
         guard let window = Self.mainWindow, let content = window.contentView else { return false }
+        parkedAt = NSEvent.mouseLocation
+        NSCursor.setHiddenUntilMouseMoves(true)
         let visible = CGRect(x: 0, y: 0, width: content.bounds.width, height: content.bounds.height)
         let layer = activeLayer
         // Une fiche construit tout son contenu d'un coup : ses lignes hors écran comptent aussi.

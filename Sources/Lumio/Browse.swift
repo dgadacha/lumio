@@ -58,6 +58,7 @@ struct VideoCard: View {
     @EnvironmentObject var subscriptions: Subscriptions
     @EnvironmentObject var history: WatchHistory
     @ObservedObject private var preview = HoverPreview.shared
+    @ObservedObject private var nav = FocusNav.shared
     @State private var hover = false
     /// Vrai après un court survol : les actions apparaissent et l'aperçu vidéo démarre.
     @State private var expanded = false
@@ -87,6 +88,8 @@ struct VideoCard: View {
         .animation(.spring(response: 0.28, dampingFraction: 0.78), value: hover)
         .animation(.easeOut(duration: 0.18), value: expanded)
         .onHover { inside in
+            // Parcours aux flèches en cours, pointeur immobile : la carte passée dessous reste au repos.
+            let inside = inside && !nav.pointerParked
             hover = inside
             expandTask?.cancel()
             if inside {
@@ -103,6 +106,14 @@ struct VideoCard: View {
             }
         }
         .onDisappear {
+            expandTask?.cancel()
+            preview.stop(key: key)
+        }
+        .onChange(of: nav.focused) {
+            // La sélection part aux flèches : la carte restée sous le pointeur retombe au repos.
+            guard hover, nav.pointerParked else { return }
+            hover = false
+            expanded = false
             expandTask?.cancel()
             preview.stop(key: key)
         }
@@ -292,7 +303,7 @@ struct Shelf: View {
             .overlay(alignment: .leading) { arrow("chevron.left", step: -4) }
             .overlay(alignment: .trailing) { arrow("chevron.right", step: 4) }
         }
-        .onHover { hover = $0 }
+        .onHover { hover = $0 && !FocusNav.shared.pointerParked }
     }
 
     private func arrow(_ symbol: String, step: Int) -> some View {
