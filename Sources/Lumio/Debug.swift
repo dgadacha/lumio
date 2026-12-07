@@ -446,9 +446,6 @@ enum DebugDriver {
                 case "featured":
                     // Titre et raison de la vidéo à la une, sans rien afficher de plus.
                     log("featured: [\(state.featured?.channel ?? "-")] \(state.featured?.title ?? "-") | raison=\(state.featuredReason ?? "aucune")")
-                case "trailer":
-                    // État de la bande-annonce du bandeau d'accueil.
-                    log("trailer \(argument): active=\(HoverPreview.shared.activeKey != nil) lecture=\(HoverPreview.shared.playing) muet=\(HoverPreview.shared.player?.isMuted ?? true) temps=\(Int(HoverPreview.shared.player?.currentTime().seconds ?? 0))s")
                 case "hoverstop":
                     HoverPreview.shared.forcedVideoID = nil
                     HoverPreview.shared.stopAll()

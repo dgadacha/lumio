@@ -104,10 +104,6 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
   les nouveautés de vos abonnements, les suggestions tirées de votre historique, les chaînes que vous
   regardez souvent et votre dernière recherche, en écartant ce que vous avez déjà vu et les formats
   courts. La raison s'affiche à côté de « À la une ». Le choix se fait sur ce Mac, sans requête de plus.
-- **Bande-annonce à la une** : sur l'accueil, la vidéo « À la une » se met à jouer en muet derrière
-  son titre deux secondes après l'affichage, pendant une minute, puis l'image fixe revient. Elle
-  s'arrête dès qu'on fait défiler la page, qu'une fiche s'ouvre ou qu'une lecture démarre, et ne
-  tourne pas en boucle. Elle se coupe dans les Réglages.
 - **Télécommande sur le téléphone** : Lumio affiche un QR code (bouton « Télécommande » du menu
   latéral, palette ou Réglages) ; le téléphone le scanne et ouvre une page qui pilote l'app, sans
   rien installer. Lecture et pause, avance, volume, vidéo suivante, croix directionnelle, pages,
@@ -162,7 +158,7 @@ lancée depuis l'app, continue dans cette même petite fenêtre.
 Lumio peut demander à [Claude](https://www.anthropic.com/claude) trois rangées « Pour vous » : deux qui
 prolongent vos goûts, une découverte. Chaque rangée indique pourquoi elle vous est proposée.
 
-Les suggestions sont **désactivées par défaut**. Pour les activer, ouvrez **Réglages → Suggestions par Claude**,
+Les suggestions sont **désactivées par défaut**. Pour les activer, ouvrez **Réglages → Accueil → Suggestions par Claude**,
 collez une clé API Anthropic (à créer sur [console.anthropic.com](https://console.anthropic.com)) et
 activez l'interrupteur.
 

@@ -21,12 +21,8 @@ final class HoverPreview: ObservableObject {
 
     static var enabled: Bool { UserDefaults.standard.object(forKey: "hoverPreview") as? Bool ?? true }
 
-    /// Réglage de la bande-annonce du bandeau « À la une » de l'accueil.
-    static var heroEnabled: Bool { UserDefaults.standard.object(forKey: "heroPreview") as? Bool ?? true }
-
-    /// `hero` : bande-annonce du bandeau d'accueil, plus grande et plus longue qu'un aperçu de carte.
-    func start(key: UUID, video: VideoSummary, state: AppState, hero: Bool = false) {
-        guard hero ? Self.heroEnabled : Self.enabled, state.playing == nil || state.playerMinimized, activeKey != key else { return }
+    func start(key: UUID, video: VideoSummary, state: AppState) {
+        guard Self.enabled, state.playing == nil || state.playerMinimized, activeKey != key else { return }
         stopAll()
         self.state = state
         activeKey = key
@@ -42,8 +38,8 @@ final class HoverPreview: ObservableObject {
             guard let self, !Task.isCancelled, self.activeKey == key, let url else { return }
             let item = AVPlayerItem(url: url)
             // Petite image, petit débit : l'aperçu tient dans une vignette.
-            item.preferredMaximumResolution = hero ? CGSize(width: 1280, height: 720) : CGSize(width: 640, height: 360)
-            item.preferredPeakBitRate = hero ? 3_000_000 : 900_000
+            item.preferredMaximumResolution = CGSize(width: 640, height: 360)
+            item.preferredPeakBitRate = 900_000
             let player = AVPlayer(playerItem: item)
             player.isMuted = true
             let total = video.duration ?? 0
@@ -56,7 +52,7 @@ final class HoverPreview: ObservableObject {
             // L'aperçu s'affiche quand la lecture avance vraiment, et s'arrête de lui-même au bout d'un moment.
             let start = player.currentTime().seconds
             var waited = 0.0
-            while !Task.isCancelled, self.activeKey == key, waited < (hero ? 60 : 45) {
+            while !Task.isCancelled, self.activeKey == key, waited < 45 {
                 try? await Task.sleep(nanoseconds: 150_000_000)
                 waited += 0.15
                 if !self.playing, player.currentTime().seconds > start + 0.15 { self.playing = true }
