@@ -105,7 +105,7 @@ enum Engine {
             if video.channelID == nil { video.channelID = listChannelID }
             return video
         }
-        return (videos, listChannelID == nil ? nil : channelArt(from: root))
+        return (await OriginalTitles.shared.restore(videos), listChannelID == nil ? nil : channelArt(from: root))
     }
 
     /// Avatar (image carrée) et bannière (image très large) parmi les vignettes d'une chaîne.
@@ -136,12 +136,13 @@ enum Engine {
         guard let root = try? JSONSerialization.jsonObject(with: result.out) as? [String: Any] else {
             throw EngineError.failed(lastError(result.err))
         }
-        return ((root["entries"] as? [[String: Any]]) ?? []).compactMap(summary(from:)).map { video in
+        let videos = ((root["entries"] as? [[String: Any]]) ?? []).compactMap(summary(from:)).map { video -> VideoSummary in
             var video = video
             video.channel = channel.name
             video.channelID = channel.id
             return video
         }
+        return await OriginalTitles.shared.restore(videos)
     }
 
     private static func summary(from entry: [String: Any]) -> VideoSummary? {
