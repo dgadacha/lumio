@@ -1,0 +1,162 @@
+/* Les couleurs de Lumio pour le manuel (mkdocs.yml) : fond presque noir, accent du logo (#FA3C20). */
+:root,
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #0e0e10;
+  --md-primary-fg-color--light: #18181b;
+  --md-primary-fg-color--dark: #0b0b0d;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #fa3c20;
+  --md-default-bg-color: #0b0b0d;
+  --md-default-fg-color: rgba(255, 255, 255, 0.92);
+  --md-default-fg-color--light: rgba(255, 255, 255, 0.62);
+  --md-default-fg-color--lighter: rgba(255, 255, 255, 0.38);
+  --md-default-fg-color--lightest: rgba(255, 255, 255, 0.1);
+  --md-typeset-a-color: #ff6a52;
+  --md-code-bg-color: #18181b;
+  --md-code-fg-color: rgba(255, 255, 255, 0.88);
+  --md-footer-bg-color: #0e0e10;
+  --md-footer-bg-color--dark: #0b0b0d;
+}
+
+/* La barre du haut se fond dans la page, comme celle de l'app. */
+.md-header {
+  background-color: rgba(11, 11, 13, 0.92);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+}
+.md-header__button.md-logo img {
+  height: 1.7rem;
+  width: 1.7rem;
+  border-radius: 0.4rem;
+}
+.md-tabs {
+  background-color: #0b0b0d;
+}
+
+/* Titres épais, comme dans l'app. */
+.md-typeset h1 {
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.md-typeset h2 {
+  font-weight: 700;
+  margin-top: 2.2em;
+}
+.md-typeset h3 {
+  font-weight: 700;
+}
+
+/* Menu : la page ouverte porte la barre orange du menu latéral de Lumio. */
+.md-nav__link--active {
+  color: #fff;
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 #fa3c20;
+  padding-left: 0.6rem;
+}
+.md-nav__item--section > .md-nav__link {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.38);
+}
+
+/* Captures : coins arrondis et liseré, comme les panneaux de l'app. */
+.md-typeset img:not(.lu-icon) {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+.md-typeset img.lu-phone {
+  max-width: 300px;
+  border-radius: 22px;
+}
+.md-typeset img.lu-icon {
+  border: 0;
+  box-shadow: none;
+}
+
+/* Blocs de code, tableaux et encadrés sur la surface sombre de l'app. */
+.md-typeset pre > code {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.md-typeset code {
+  border-radius: 5px;
+}
+.md-typeset table:not([class]) {
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  font-size: 0.72rem;
+}
+.md-typeset table:not([class]) th {
+  background: #1f1f23;
+  font-weight: 700;
+}
+.md-typeset .admonition,
+.md-typeset details {
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid #fa3c20;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.md-typeset .admonition-title,
+.md-typeset summary {
+  background: transparent !important;
+  font-weight: 700;
+}
+.md-typeset .admonition-title::before,
+.md-typeset summary::before {
+  background-color: #fa3c20 !important;
+}
+
+/* En-tête de la page d'accueil du manuel. */
+.lu-hero {
+  text-align: center;
+  margin: 0.5rem 0 1.6rem;
+}
+.lu-hero p {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.85rem;
+}
+
+/* Étapes numérotées : pastille orange. */
+.md-typeset ol.lu-steps {
+  list-style: none;
+  counter-reset: lu;
+  margin-left: 0;
+  padding-left: 0;
+}
+.md-typeset ol.lu-steps > li {
+  counter-increment: lu;
+  position: relative;
+  margin-left: 0;
+  padding-left: 2.4rem;
+  margin-bottom: 1.1rem;
+}
+.md-typeset ol.lu-steps > li::before {
+  content: counter(lu);
+  position: absolute;
+  left: 0;
+  top: 0.05rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: #fa3c20;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.72rem;
+  display: grid;
+  place-items: center;
+}
+
+.md-typeset kbd {
+  background: #26262b;
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+}

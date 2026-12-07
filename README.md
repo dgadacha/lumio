@@ -17,6 +17,8 @@ dans le format de votre choix pour regarder hors ligne.
 
 <img src="docs/screenshots/home.jpg" alt="Accueil de Lumio : bannière à la une et rangées de vidéos">
 
+**[Manuel : installer et prendre en main Lumio](https://dgadacha.github.io/lumio/)**
+
 </div>
 
 ## Fonctionnalités
@@ -32,11 +34,13 @@ dans le format de votre choix pour regarder hors ligne.
 | **Téléchargement à la carte** | Vidéo ou audio seul, résolution jusqu'à la 4K/8K, codec, piste audio doublée, sous-titres, chapitres. |
 | **Bibliothèque hors ligne** | Tout ce qui est téléchargé se lit sans connexion, avec reprise là où vous vous êtes arrêté. |
 | **Lecteur intégré** | Commandes épurées, panneaux Audio et Sous-titres, choix de l'épisode, enchaînement automatique, vitesse, qualité en streaming, plein écran, lecteur réduit et raccourcis clavier. |
+| **Lire ensuite** | Une file d'attente : ajoutez des vidéos depuis une carte, une fiche ou le téléphone, elles s'enchaînent toutes seules dans l'ordre choisi. |
+| **Mode TV et télécommande** | L'interface s'agrandit pour un téléviseur, et un téléphone la pilote après avoir scanné un QR code, sans rien installer. |
 | **Abonnements et « À regarder plus tard »** | Suivez des chaînes pour retrouver leurs dernières vidéos sur l'accueil, et mettez des vidéos de côté. |
 | **Affiches (TMDB), en option** | Avec une clé TMDB gratuite : affiches, images de fond et résumés d'épisodes pour vos films et séries. |
 | **Claude, en option** | Avec votre clé API : des rangées « Pour vous » d'après ce que vous regardez, et les synopsis de vos films et séries. |
 | **Espace disque** | Ce que Lumio occupe, vidéos triées par taille, suppression des vidéos déjà vues, vidage du cache. |
-| **File d'attente** | Progression, débit, temps restant et annulation, deux téléchargements à la fois. |
+| **Téléchargements en file** | Progression, débit, temps restant et annulation, deux téléchargements à la fois. |
 
 ### Choisir le format, la résolution et les sous-titres
 
@@ -61,7 +65,7 @@ et le confie au lecteur système. La qualité s'ajuste au débit, jusqu'en 1080p
 le lecteur. Les sous-titres se chargent à la demande. Une vidéo téléchargée se lit, elle, sans
 connexion et dans la résolution choisie, 4K comprise.
 
-<img src="docs/screenshots/player.jpg" alt="Lecteur intégré avec sous-titres">
+<img src="docs/screenshots/player.jpg" alt="Écran de pause du lecteur : titre, chaîne, temps restant et vidéo à suivre">
 
 | Touche | Action |
 |---|---|
@@ -88,8 +92,23 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
 - **Chapitres** : ils sont marqués sur la barre de progression et nommés au survol.
 - **Vidéo suivante** : en fin de vidéo, la suivante de la liste d'où vous venez (résultats, catégorie,
   abonnements, « À regarder plus tard ») démarre après un compte à rebours annulable. Réglable.
+  Si la file d'attente n'est pas vide, c'est elle qui passe d'abord.
 
-<img src="docs/screenshots/library.jpg" alt="Bibliothèque hors ligne">
+### Lire ensuite : la file d'attente
+
+<img src="docs/screenshots/queue.jpg" alt="Panneau de la file d'attente : trois vidéos, boutons pour réordonner et retirer">
+
+- **Ajouter** : le bouton de la fiche d'une vidéo, le bouton qui apparaît au survol d'une carte, ou un
+  clic droit (« Ajouter à la file d'attente », ou « Lire juste après » pour la placer en tête). Depuis
+  le téléphone, le bouton **+** de chaque vidéo fait la même chose. Chaque ajout s'annule.
+- **Enchaîner** : la tête de la file passe avant toute autre suite, épisode suivant compris. Elle
+  s'affiche dans la carte « À suivre » de l'écran de pause et du compte à rebours, et le bouton
+  « suivant » du lecteur ou de la télécommande la lance tout de suite. Une vidéo qui démarre quitte la
+  file ; une vidéo que YouTube ne sert plus est écartée, et la suivante prend sa place.
+- **Organiser** : le bouton **File d'attente** du menu latéral (ou la palette) ouvre le panneau :
+  monter, descendre, retirer, lire une vidéo tout de suite, tout lire ou tout vider. Il se parcourt
+  aux flèches comme une fiche.
+- La file est gardée d'un lancement à l'autre, sur votre Mac.
 
 ### Naviguer
 
@@ -104,6 +123,8 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
   les nouveautés de vos abonnements, les suggestions tirées de votre historique, les chaînes que vous
   regardez souvent et votre dernière recherche, en écartant ce que vous avez déjà vu et les formats
   courts. La raison s'affiche à côté de « À la une ». Le choix se fait sur ce Mac, sans requête de plus.
+<img src="docs/screenshots/remote.jpg" width="320" alt="La télécommande sur un téléphone : vidéo en cours, croix directionnelle">
+
 - **Télécommande sur le téléphone** : Lumio affiche un QR code (bouton « Télécommande » du menu
   latéral, palette ou Réglages) ; le téléphone le scanne et ouvre une page qui pilote l'app, sans
   rien installer. Lecture et pause, avance, volume, vidéo suivante, croix directionnelle, pages,
@@ -128,7 +149,18 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
 - **Annulation** : retirer une vidéo mise de côté, se désabonner ou mettre un téléchargement à la
   corbeille affiche un message avec « Annuler ».
 
+### Réglages
+
+<img src="docs/screenshots/settings.jpg" alt="Réglages de Lumio, rubrique Lecture">
+
+Les réglages sont rangés en cinq rubriques : **Lecture** (enchaînement, aperçus, mode TV,
+télécommande), **Accueil** (suggestions de Claude, rangées), **Films et séries** (dossiers analysés,
+affiches, descriptions), **Téléchargements** (dossier, résolution par défaut, moteur) et **Stockage**
+(répartition de l'espace, téléchargements les plus lourds, cache, historique).
+
 ### Abonnements et vidéos mises de côté
+
+<img src="docs/screenshots/subscriptions.jpg" alt="Onglet Mes abonnements : chaînes suivies et leurs dernières vidéos">
 
 - **Abonnements** : depuis la fiche d'une vidéo ou par un clic droit sur une carte, abonnez-vous à sa
   chaîne. L'onglet **Mes abonnements** réunit vos chaînes (un clic ouvre leur page, un clic droit
@@ -217,6 +249,9 @@ Au premier accès, macOS demande d'autoriser Lumio à lire le dossier Téléchar
 
 ## Installation
 
+Le [manuel](https://dgadacha.github.io/lumio/) détaille l'installation pas à pas, la mise à jour et
+les problèmes fréquents. En résumé :
+
 ### Prérequis
 
 - macOS 14 ou plus récent ;
@@ -259,7 +294,7 @@ version. Les téléchargements lancés pendant une mise à jour patientent quelq
 | Quoi | Où |
 |---|---|
 | Vidéos, miniatures et sous-titres `.vtt` | `~/Movies/Lumio/` (modifiable dans les réglages) |
-| Index de la bibliothèque, historique et positions de lecture, fiches rédigées par Claude | `~/Library/Application Support/Lumio/` |
+| Index de la bibliothèque, historique et positions de lecture, file d'attente, fiches rédigées par Claude | `~/Library/Application Support/Lumio/` |
 | Copies temporaires des MKV, vignettes et sous-titres extraits | `~/Library/Caches/Lumio/` |
 | Copie privée de yt-dlp | `~/Library/Application Support/Lumio/engine/` |
 
@@ -286,7 +321,8 @@ pour les téléchargements.
 | `RemotePanel.swift` | Panneau « Télécommande » de l'app : QR code, adresse, activation |
 | `Sidebar.swift` | Menu latéral pliable : pages de l'app et chaînes suivies |
 | `SubscriptionsView.swift` | Onglet « Mes abonnements » : chaînes suivies et fil de leurs vidéos |
-| `Collections.swift` | Listes de l'utilisateur : vidéos à regarder plus tard, chaînes suivies et leur fil |
+| `Collections.swift` | Listes de l'utilisateur : vidéos à regarder plus tard, file d'attente, chaînes suivies et leur fil |
+| `Queue.swift` | Panneau de la file d'attente |
 | `Artwork.swift` | Affiches, images de fond et résumés d'épisodes via l'API de TMDB, clé dans le Trousseau |
 | `LocalMedia.swift` | Analyse des dossiers, préparation à la lecture (ffmpeg), vignettes, positions, cache des fiches |
 | `LocalViews.swift` | Onglet Films et séries, fiche d'une série ou d'un film |
@@ -296,7 +332,7 @@ pour les téléchargements.
 | `Palette.swift` | Palette de commandes |
 | `Preview.swift` | Aperçu vidéo au survol d'une carte |
 | `Settings.swift` | Réglages |
-| `Debug.swift` | Pilote de test, inactif sans la variable `LUMIO_DEBUG` ; sait mesurer la cadence d'image réellement affichée |
+| `Debug.swift` | Pilote de test, inactif sans la variable `LUMIO_DEBUG` ; sait mesurer la cadence d'image réellement affichée. Avec `LUMIO_DEMO_DIR`, il part d'un dossier de données vide, pour les captures d'écran |
 
 Trois précautions gardent la lecture fluide :
 

@@ -1,0 +1,33 @@
+# Les cinq rubriques des Réglages
+
+[Accueil](../index.md) › Réglages
+
+Les Réglages s'ouvrent depuis le bas du menu de gauche. Les onglets sous le titre passent d'une
+rubrique à l'autre ; Lumio retient la dernière ouverte.
+
+![Les Réglages, rubrique Lecture](../screenshots/settings.jpg)
+
+| Rubrique | Ce qu'on y règle |
+|---|---|
+| **Lecture** | Lecture automatique de la suite, aperçu vidéo au survol des cartes, [mode TV](mode-tv.md), [télécommande](telecommande.md) |
+| **Accueil** | Suggestions par Claude (clé API, actualisation), rangées de l'accueil |
+| **Films et séries** | Dossiers analysés, affiches et résumés TMDB, descriptions rédigées par Claude |
+| **Téléchargements** | Dossier de destination, résolution proposée par défaut, moteur yt-dlp et sa mise à jour |
+| **Stockage** | Répartition de l'espace, téléchargements les plus lourds, cache, historique de lecture |
+
+## Les clés, en option
+
+Lumio fonctionne sans aucune clé. Deux services facultatifs en demandent une, stockée dans le
+Trousseau de macOS :
+
+- **Claude** (rubrique Accueil) : des rangées « Pour vous » et les synopsis de vos films et séries.
+  Désactivé par défaut ; l'usage est facturé sur votre clé.
+- **TMDB** (rubrique Films et séries) : affiches et résumés d'épisodes. La clé est gratuite.
+
+Chaque rubrique indique précisément ce qui est envoyé à ces services.
+
+## Libérer de la place
+
+Dans **Stockage**, la barre du haut montre ce qu'occupent les téléchargements de Lumio, vos films et
+séries, et le cache. Vous pouvez mettre à la corbeille les vidéos déjà vues, une vidéo précise, ou
+vider le cache. Vos films et séries, eux, ne peuvent pas être supprimés d'ici.

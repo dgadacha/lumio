@@ -1,0 +1,66 @@
+# Le manuel de Lumio, publié avec GitHub Pages (.github/workflows/docs.yml).
+# Les pages sont docs/index.md et les fichiers Markdown de docs/wiki. Une nouvelle page s'ajoute
+# à `nav` ci-dessous. Les captures sont dans docs/screenshots (elles servent aussi au README).
+site_name: Manuel de Lumio
+site_description: Installer et prendre en main Lumio, le client YouTube local pour macOS
+site_url: https://dgadacha.github.io/lumio/
+repo_url: https://github.com/dgadacha/lumio
+repo_name: dgadacha/lumio
+edit_uri: edit/main/docs/
+copyright: Lumio — licence MIT
+
+docs_dir: docs
+
+theme:
+  name: material
+  language: fr
+  logo: icon.png
+  favicon: icon.png
+  font:
+    text: Inter
+    code: JetBrains Mono
+  palette:
+    scheme: slate
+    primary: custom
+    accent: custom
+  features:
+    - navigation.sections
+    - navigation.expand
+    - navigation.footer
+    - navigation.top
+    - search.highlight
+    - content.action.edit
+    - content.code.copy
+
+extra_css:
+  - wiki/lumio.css
+
+plugins:
+  - search:
+      lang: fr
+
+markdown_extensions:
+  - tables
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.keys
+  - toc:
+      permalink: true
+
+nav:
+  - Accueil: index.md
+  - Prise en main:
+      - Installer Lumio: wiki/installer.md
+      - Premiers pas: wiki/premiers-pas.md
+      - Mettre à jour ou désinstaller: wiki/mise-a-jour.md
+  - Regarder:
+      - La file d'attente: wiki/file-attente.md
+      - Mode TV: wiki/mode-tv.md
+      - La télécommande sur le téléphone: wiki/telecommande.md
+      - Films et séries du disque: wiki/films-series.md
+  - Réglages:
+      - Les cinq rubriques: wiki/reglages.md
+  - Aide:
+      - Raccourcis clavier: wiki/raccourcis.md
+      - Problèmes fréquents: wiki/depannage.md
