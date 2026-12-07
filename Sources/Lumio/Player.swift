@@ -41,6 +41,8 @@ struct PlayableMedia: Identifiable, Hashable {
         case stream
         /// Film ou épisode trouvé sur le disque ; `path` est le fichier d'origine, jamais la copie temporaire.
         case local(path: String, nextPath: String?)
+        /// Épisode d'un animé, trouvé par un serveur Kuro ; `server` est l'hébergeur de la source lue.
+        case anime(mediaID: Int, episode: Int, nextEpisode: Int?, server: String)
     }
 
     var isStream: Bool { source == .stream }
@@ -194,14 +196,17 @@ final class PlayerModel: ObservableObject {
         self.media = media
         duration = media.video.duration ?? 0
         chapters = media.chapters
-        let asset = AVURLAsset(url: media.url)
+        // Le relais de Kuro protégé par mot de passe attend son jeton sur chaque requête, segments compris.
+        let headers = media.isAnime ? KuroClient.playerHeaders : [:]
+        let asset = headers.isEmpty ? AVURLAsset(url: media.url)
+            : AVURLAsset(url: media.url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
         playerItem = AVPlayerItem(asset: asset)
         // Les sous-titres sont dessinés par l'app : on coupe ceux intégrés au fichier pour éviter le doublon.
         player.appliesMediaSelectionCriteriaAutomatically = false
         player.replaceCurrentItem(with: playerItem)
         // Le générateur d'images ne sait lire qu'un fichier : pas d'aperçu pour un flux en streaming.
         miniAvailable = media.kind == .video
-        if !media.isStream, media.kind == .video {
+        if !media.isStream, !media.isAnime, media.kind == .video {
             let generator = AVAssetImageGenerator(asset: asset)
             generator.appliesPreferredTrackTransform = true
             generator.maximumSize = CGSize(width: 480, height: 480)
@@ -387,7 +392,7 @@ final class PlayerModel: ObservableObject {
 
     /// Chapitres inscrits dans le fichier (téléchargement, film) ; ceux d'un flux sont déjà connus.
     private func loadChapters(asset: AVURLAsset) async {
-        guard chapters.isEmpty, !media.isStream else { return }
+        guard chapters.isEmpty, !media.isStream, !media.isAnime else { return }
         let languages = (try? await asset.load(.availableChapterLocales))?.map(\.identifier) ?? []
         guard let groups = try? await asset.loadChapterMetadataGroups(bestMatchingPreferredLanguages: languages.isEmpty ? ["fr", "en"] : languages),
               groups.count > 1 else { return }
@@ -424,7 +429,7 @@ final class PlayerModel: ObservableObject {
         let target = max(0, min(seconds, max(duration - 0.2, 0)))
         time = target
         // En streaming, une tolérance large évite de recharger un segment pour un écart minime.
-        let tolerance = media.isStream ? CMTime(seconds: 1, preferredTimescale: 600) : .zero
+        let tolerance = media.isStream || media.isAnime ? CMTime(seconds: 1, preferredTimescale: 600) : .zero
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: tolerance, toleranceAfter: tolerance)
     }
 
@@ -608,7 +613,7 @@ final class PlayerModel: ObservableObject {
         isPlaying = false
         controlsVisible = true
         let enabled = UserDefaults.standard.object(forKey: "autoplayNext") as? Bool ?? true
-        guard enabled, media.nextLocalPath != nil || media.upNext != nil, nextCountdown == nil else { return }
+        guard enabled, media.hasNext, nextCountdown == nil else { return }
         onPrefetchNext()
         nextCountdown = media.upNext != nil ? 8 : 6
         countdownTask = Task { [weak self] in
@@ -812,7 +817,18 @@ struct PlayerView: View {
                 }
 
                 if let failed = model.failed {
-                    if media.isStream {
+                    if media.isAnime {
+                        VStack(spacing: 0) {
+                            EmptyState(symbol: "exclamationmark.triangle", title: "Ce serveur ne répond pas",
+                                       message: "\(failed)\nLes hébergeurs d'épisodes changent souvent : un autre serveur trouvé par Kuro a peut-être l'épisode.",
+                                       actionTitle: "Essayer un autre serveur") {
+                                let position = model.time, duration = model.duration
+                                Task { await state.retryAnimeOnAnotherServer(media, position: position, duration: duration) }
+                            }
+                            Button("Fermer") { close() }
+                                .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.16), text: .white))
+                        }
+                    } else if media.isStream {
                         EmptyState(symbol: "exclamationmark.triangle", title: "Lecture en streaming impossible",
                                    message: "\(failed)\nLe lien fourni par YouTube a peut-être expiré : rouvrez la vidéo, ou téléchargez-la.",
                                    actionTitle: "Fermer") { close() }
@@ -887,6 +903,8 @@ struct PlayerView: View {
                     Task { await state.playLocal(path: next) }
                 } else if let next = media.upNext {
                     Task { await state.watch(next) }
+                } else if media.nextAnimeEpisode != nil {
+                    Task { await state.playAnimeNext(after: media) }
                 }
             }
             // L'analyse de la vidéo suivante prend quelques secondes : autant la faire pendant le compte à rebours.
@@ -918,6 +936,8 @@ struct PlayerView: View {
             state.history.record(media.video, position: model.time, duration: model.duration)
         case .local(let path, _):
             state.local.record(path: path, position: model.time, duration: model.duration)
+        case .anime(let id, let episode, _, _):
+            state.anime.record(state.anime.known(id), episode: episode, position: model.time, duration: model.duration)
         }
     }
 
@@ -1043,6 +1063,10 @@ struct PlayerView: View {
                         if let next = media.upNext {
                             playerButton("forward.end", size: 23) { Task { await state.watch(next) } }
                                 .help("Vidéo suivante : \(next.title)")
+                        }
+                        if let next = media.nextAnimeEpisode {
+                            playerButton("forward.end", size: 23) { Task { await state.playAnimeNext(after: media) } }
+                                .help("Épisode \(next)")
                         }
                         if currentSeries != nil {
                             panelButton(.episodes, "rectangle.stack", help: "Épisodes")

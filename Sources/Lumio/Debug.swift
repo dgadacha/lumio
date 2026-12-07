@@ -53,7 +53,7 @@ enum DebugDriver {
                 case "snap":
                     log("snap \(argument): \(snapshot(to: argument))")
                 case "tab":
-                    let tabs: [String: AppState.Tab] = ["home": .home, "subscriptions": .subscriptions, "categories": .categories, "local": .local, "search": .search, "library": .library, "downloads": .downloads, "settings": .settings]
+                    let tabs: [String: AppState.Tab] = ["home": .home, "subscriptions": .subscriptions, "categories": .categories, "local": .local, "anime": .anime, "search": .search, "library": .library, "downloads": .downloads, "settings": .settings]
                     if let tab = tabs[argument] { state.tab = tab }
                 case "search":
                     state.query = argument
@@ -323,6 +323,45 @@ enum DebugDriver {
                     guard let video = state.detail ?? state.results.first else { log("watch: pas de vidéo"); continue }
                     await state.watch(video)
                     log("watch: lecture=\(state.playing?.video.title ?? "aucune") flux=\(state.playing?.isStream ?? false) sous-titres=\(state.playing?.subtitles.map(\.code) ?? []) reprise=\(Int(state.playing?.startPosition ?? 0)) erreur=\(state.streamError ?? "aucune")")
+                case "animeload":
+                    await state.anime.load(force: true)
+                    log("animeload: rangées=\(state.anime.rows.map { "\($0.title)(\($0.items.count))" }) extensions=\(state.anime.providers.map(\.id)) choisie=\(state.anime.provider) erreur=\(state.anime.error ?? "aucune")")
+                case "animesearch":
+                    await state.anime.search(argument)
+                    log("animesearch \(argument): \(state.anime.searchResults.prefix(5).map { "\($0.id) \($0.name)" }) erreur=\(state.anime.error ?? "aucune")")
+                case "animedetail":
+                    // animedetail <identifiant AniList> : ouvre la fiche (prise dans les rangées ou les résultats).
+                    let all = state.anime.rows.flatMap(\.items) + state.anime.searchResults
+                    guard let id = Int(argument), let item = all.first(where: { $0.id == id }) ?? all.first else { log("animedetail: rien"); continue }
+                    state.animeDetail = item
+                    log("animedetail: \(item.id) \(item.name)")
+                case "animeepisodes":
+                    guard let item = state.animeDetail else { log("animeepisodes: pas de fiche"); continue }
+                    do {
+                        let list = try await state.anime.episodes(for: item)
+                        log("animeepisodes \(item.id): \(list.count) épisode(s) \(list.prefix(3).map(\.label))")
+                    } catch {
+                        log("animeepisodes \(item.id): erreur=\(error.localizedDescription)")
+                    }
+                case "animeplayurl":
+                    // animeplayurl <url> [en-têtes JSON] : lit une adresse comme un épisode d'animé, relayée
+                    // par Kuro si des en-têtes sont donnés. Sert à vérifier le lecteur sans dépendre d'une extension.
+                    let parts = argument.split(separator: " ", maxSplits: 1).map(String.init)
+                    let headers = parts.count > 1 ? (try? JSONDecoder().decode([String: String].self, from: Data(parts[1].utf8))) : nil
+                    let base = state.anime.rows.first?.items.first ?? Anime(id: 1, title: Anime.Title(userPreferred: "Test"))
+                    let source = AnimeVideoSource(server: "test", headers: headers, url: parts.first ?? "", quality: "auto", type: "m3u8")
+                    guard let url = KuroClient.playableURL(for: source) else { log("animeplayurl: adresse invalide"); continue }
+                    state.anime.remember(base)
+                    state.animeDetail = nil
+                    state.playing = PlayableMedia(anime: base, episode: AnimeEpisode(number: 1, title: "Essai"), source: source, url: url,
+                                                  version: state.anime.versionLabel, startPosition: 0, nextEpisode: 2)
+                    log("animeplayurl: \(url.absoluteString.prefix(160)) suivant=\(state.playing?.hasNext ?? false)")
+                case "animestop":
+                    guard case .anime(let id, let episode, _, _)? = state.playing?.source else { log("animestop: pas d'animé en lecture"); continue }
+                    state.playing = nil
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    let entry = state.anime.progress[id]
+                    log("animestop: épisode=\(episode) position=\(entry?.positions[episode].map { String(format: "%.1f", $0) } ?? "absente") reprendre=\(state.anime.inProgress.count)")
                 case "stopstream":
                     state.playing = nil
                     try? await Task.sleep(nanoseconds: 500_000_000)

@@ -28,6 +28,7 @@ dans le format de votre choix pour regarder hors ligne.
 | **Catégories** | Un onglet pour explorer par thème (documentaires, histoire, musique live…) ou par chaîne (ARTE, France Culture, CNRS…). |
 | **Recherche** | Par mots-clés, ou en collant le lien d'une vidéo, d'une playlist ou d'une chaîne. |
 | **Films et séries du disque** | Lumio analyse vos dossiers, range vos fichiers par série et par saison, et les lit, MKV compris. Chaque œuvre a sa fiche, avec synopsis et genres. |
+| **Animés, avec Kuro** | Un onglet qui parle à un serveur [Kuro](https://github.com/dgadacha/kuro) : catalogue AniList en rangées, recherche, fiches, épisodes en VOSTFR ou VF, lus dans le lecteur de Lumio avec reprise. |
 | **Lecture immédiate** | Un bouton « Regarder » lit la vidéo en streaming, sans rien télécharger, avec reprise là où vous vous êtes arrêté. |
 | **Téléchargement à la carte** | Vidéo ou audio seul, résolution jusqu'à la 4K/8K, codec, piste audio doublée, sous-titres, chapitres. |
 | **Bibliothèque hors ligne** | Tout ce qui est téléchargé se lit sans connexion, avec reprise là où vous vous êtes arrêté. |
@@ -209,6 +210,33 @@ film s'ouvre dans une fiche : bandeau, bouton de lecture, synopsis, genres, sais
 
 Au premier accès, macOS demande d'autoriser Lumio à lire le dossier Téléchargements.
 
+### Animés, avec un serveur Kuro
+
+L'onglet **Animés** est un client de [Kuro](https://github.com/dgadacha/kuro), une app de streaming
+d'animés auto-hébergée (fork de Seanime). Kuro tourne à part, sur ce Mac (`make run` dans son dépôt)
+ou sur un serveur ; Lumio lui parle par son API REST et n'en embarque rien.
+
+- **Catalogue** : « Tendances », « Cette saison », « Les mieux notés » et « Les plus populaires »
+  viennent d'AniList, interrogé par Kuro. La recherche aussi. Chaque œuvre a sa fiche : bandeau,
+  description, genres, statut, prochain épisode à paraître.
+- **Épisodes** : ce sont les extensions de streaming installées dans Kuro (Anime-Sama, French Anime…)
+  qui les trouvent. La fiche et la page de l'onglet choisissent l'extension, la version (VOSTFR ou VF)
+  et, au besoin, le serveur d'hébergement à essayer en premier ; l'app retient ces choix.
+- **Lecture** : l'épisode s'ouvre dans le lecteur de Lumio (plein écran, lecteur réduit, mode TV,
+  télécommande, raccourcis), et le suivant s'enchaîne après un compte à rebours. Les hébergeurs qui
+  exigent des en-têtes passent par le relais de Kuro (`/api/v1/proxy`). Si un serveur ne répond pas,
+  « Essayer un autre serveur » relance l'épisode sur le suivant, à la même position.
+- **Progression** : gardée dans Lumio. La page de l'onglet a sa rangée « Reprendre », et la fiche
+  marque les épisodes vus. **Rien n'est écrit sur votre compte AniList ni dans les profils Kuro.**
+- **Réglages → Animés (Kuro)** : l'adresse du serveur (par défaut `http://127.0.0.1:43211`, le port
+  que les extensions de Kuro attendent), un test de connexion, et le mot de passe du serveur s'il en
+  a un. Le mot de passe est gardé dans le Trousseau ; seule son empreinte SHA-256 part vers Kuro,
+  dans l'en-tête `X-Seanime-Token`, comme le fait son interface web.
+
+Le catalogue dépend d'AniList, et les épisodes des sites que visitent les extensions : si l'un ou
+l'autre est en panne, change de structure ou filtre les requêtes, l'onglet l'indique sans pouvoir y
+remédier. Les extensions se mettent à jour depuis Kuro.
+
 ## Installation
 
 ### Prérequis
@@ -255,6 +283,7 @@ version. Les téléchargements lancés pendant une mise à jour patientent quelq
 | Vidéos, miniatures et sous-titres `.vtt` | `~/Movies/Lumio/` (modifiable dans les réglages) |
 | Index de la bibliothèque, historique et positions de lecture, fiches rédigées par Claude | `~/Library/Application Support/Lumio/` |
 | Copies temporaires des MKV, vignettes et sous-titres extraits | `~/Library/Caches/Lumio/` |
+| Progression des animés (épisode en cours, positions, épisodes vus) | `~/Library/Application Support/Lumio/anime-progress.json` |
 | Copie privée de yt-dlp | `~/Library/Application Support/Lumio/engine/` |
 
 Supprimer un titre depuis la bibliothèque déplace son dossier dans la corbeille.
@@ -284,6 +313,9 @@ pour les téléchargements.
 | `Artwork.swift` | Affiches, images de fond et résumés d'épisodes via l'API de TMDB, clé dans le Trousseau |
 | `LocalMedia.swift` | Analyse des dossiers, préparation à la lecture (ffmpeg), vignettes, positions, cache des fiches |
 | `LocalViews.swift` | Onglet Films et séries, fiche d'une série ou d'un film |
+| `Kuro.swift` | Client de l'API REST de Kuro : catalogue AniList, extensions, épisodes, sources, relais, mot de passe dans le Trousseau |
+| `Anime.swift` | État de l'onglet Animés (rangées, recherche, extension, VOSTFR/VF), progression locale, lancement d'un épisode |
+| `AnimeViews.swift` | Onglet Animés, cartes, fiche d'une œuvre et liste des épisodes |
 | `Player.swift` | Lecteur, pour un fichier local comme pour un flux |
 | `PlayerInfo.swift` | Bandeau d'informations et écran de pause du lecteur |
 | `Navigation.swift` | Historique des pages, mémoire du défilement, routage des touches, parcours des cartes au clavier, messages avec annulation, squelettes de chargement |
@@ -316,6 +348,9 @@ L'icône est dessinée par `scripts/make-icon.swift`.
   traductions automatiques. Lumio retente deux fois, puis indique les pistes manquantes.
 - **L'accueil repose sur des recherches.** YouTube n'expose plus de flux « tendances »
   sans compte.
+- **Les animés demandent un serveur Kuro.** Sans lui, l'onglet Animés reste vide. Les sources
+  dépendent des extensions de Kuro et des sites qu'elles visitent : un site protégé par Cloudflare
+  peut refuser les requêtes du serveur, et l'extension ne trouve alors aucun épisode.
 - **App non notarisée.** Elle est signée localement : compilez-la sur le Mac où vous
   l'utilisez.
 
@@ -328,10 +363,13 @@ conditions d'utilisation de YouTube. Lumio n'est affilié ni à YouTube ni à Go
 ## Licence
 
 Le code de Lumio est distribué sous [licence MIT](LICENSE). yt-dlp et FFmpeg, que Lumio appelle
-sans les inclure, restent soumis à leurs propres licences.
+sans les inclure, restent soumis à leurs propres licences. Kuro (GPL-3.0), auquel l'onglet Animés
+se connecte par le réseau, est un programme distinct : Lumio n'en contient aucun code.
 
 ## Crédits
 
+- Catalogue, images et descriptions des animés : [AniList](https://anilist.co), via
+  [Kuro](https://github.com/dgadacha/kuro).
 - Affiches, images de fond et résumés d'épisodes : [TMDB](https://www.themoviedb.org).
   This product uses the TMDB API but is not endorsed or certified by TMDB.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) et [FFmpeg](https://ffmpeg.org) font le gros du travail.

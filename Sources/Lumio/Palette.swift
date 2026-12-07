@@ -83,6 +83,7 @@ final class PaletteModel: ObservableObject {
                 state.detail = nil
                 state.localSeries = nil
                 state.localMovie = nil
+                state.animeDetail = nil
                 state.tab = tab
             })
         }
@@ -90,6 +91,7 @@ final class PaletteModel: ObservableObject {
         page("Mes abonnements", "person.2.fill", .subscriptions)
         page("Catégories", "square.grid.2x2.fill", .categories)
         page("Films et séries", "film.stack.fill", .local)
+        page("Animés", "sparkles.tv.fill", .anime)
         page("Ma bibliothèque", "books.vertical.fill", .library)
         page("Téléchargements", "arrow.down.circle.fill", .downloads)
         page("Réglages", "gearshape.fill", .settings)

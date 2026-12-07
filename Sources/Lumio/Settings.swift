@@ -127,6 +127,10 @@ struct SettingsView: View {
                 }
             }
 
+            card("Animés (Kuro)") {
+                KuroSettingsPanel()
+            }
+
             card("Affiches et résumés d'épisodes (TMDB)") {
                 Toggle(isOn: $artwork.enabled) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -320,6 +324,83 @@ struct SettingsView: View {
     }
 }
 
+
+// MARK: - Animés (Kuro)
+
+/// Adresse et mot de passe du serveur Kuro, et un test de connexion.
+struct KuroSettingsPanel: View {
+    @EnvironmentObject var anime: AnimeLibrary
+    @AppStorage(KuroSettings.serverKey) private var server = KuroSettings.defaultServer
+    @State private var passwordDraft = ""
+    @State private var passwordSaved = KuroPasswordStore.hasPassword
+    @State private var testing = false
+    @State private var testResult: (ok: Bool, text: String)?
+
+    var body: some View {
+        Text("L'onglet Animés parle à un serveur Kuro (github.com/dgadacha/kuro), qui tourne sur ce Mac ou ailleurs : le catalogue vient d'AniList, les épisodes des extensions installées dans Kuro. Lumio garde la progression pour lui : rien n'est écrit sur votre compte AniList ni dans les profils Kuro.")
+            .font(.system(size: 12)).foregroundStyle(Theme.dim)
+            .fixedSize(horizontal: false, vertical: true)
+
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Adresse du serveur").font(.system(size: 13.5, weight: .semibold))
+            HStack(spacing: 8) {
+                TextField(KuroSettings.defaultServer, text: $server)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 340)
+                    .onSubmit { Task { await test() } }
+                Button(testing ? "Test…" : "Tester la connexion") { Task { await test() } }
+                    .disabled(testing)
+                if server != KuroSettings.defaultServer {
+                    Button("Par défaut") { server = KuroSettings.defaultServer }
+                }
+            }
+            if let testResult {
+                Label(testResult.text, systemImage: testResult.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(.system(size: 12)).foregroundStyle(testResult.ok ? Color.green : Color.yellow)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+
+        Divider().overlay(Color.white.opacity(0.1))
+
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Mot de passe du serveur (facultatif)").font(.system(size: 13.5, weight: .semibold))
+            HStack(spacing: 8) {
+                SecureField(passwordSaved ? "Mot de passe enregistré dans le Trousseau" : "Seulement si Kuro en demande un", text: $passwordDraft)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 340)
+                Button("Enregistrer") {
+                    passwordSaved = KuroPasswordStore.save(passwordDraft)
+                    passwordDraft = ""
+                }
+                .disabled(passwordDraft.isEmpty)
+                if passwordSaved {
+                    Button("Effacer") {
+                        KuroPasswordStore.delete()
+                        passwordSaved = false
+                    }
+                }
+            }
+            Text("Gardé dans le Trousseau de macOS ; seule son empreinte SHA-256 part vers Kuro, comme le fait son interface web.")
+                .font(.system(size: 11.5)).foregroundStyle(Theme.faint)
+        }
+    }
+
+    private func test() async {
+        testing = true
+        defer { testing = false }
+        do {
+            let providers = try await KuroClient.providers()
+            let names = providers.map(\.name).joined(separator: ", ")
+            testResult = (true, providers.isEmpty
+                ? "Kuro répond, mais aucune extension de streaming n'y est installée : ajoutez-en une depuis son interface web."
+                : "Kuro répond. Extensions : \(names).")
+            await anime.load(force: true)
+        } catch {
+            testResult = (false, error.localizedDescription)
+        }
+    }
+}
 
 // MARK: - Espace disque
 
