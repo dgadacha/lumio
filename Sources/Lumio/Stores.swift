@@ -956,7 +956,10 @@ final class AppState: ObservableObject {
         if let art = cached?.art, channelArt[category.id] == nil { channelArt[category.id] = art }
         // Une page de chaîne mise en cache avant l'arrivée des visuels est rechargée une fois pour les obtenir.
         let missingArt = category.isChannel && channelArt[category.id] == nil && cached?.art == nil
-        if !force, !missingArt, let cached, Date().timeIntervalSince(cached.date) < 6 * 3600, !cached.rows.isEmpty { return }
+        if !force, !missingArt, let cached, Date().timeIntervalSince(cached.date) < 6 * 3600, !cached.rows.isEmpty {
+            await restoreCachedTitles(category.id, cached: cached)
+            return
+        }
         guard engine.path != nil else {
             if categoryRows[category.id] == nil { categoryErrors[category.id] = EngineError.missing.localizedDescription }
             return
@@ -999,6 +1002,19 @@ final class AppState: ObservableObject {
         guard ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil else { return }
         var cache = readCategoryCache()
         cache.entries[category.id] = .init(date: Date(), rows: categoryRows[category.id] ?? [], art: channelArt[category.id])
+        if let data = try? JSONEncoder().encode(cache) { try? data.write(to: categoryCacheFile, options: .atomic) }
+    }
+
+    /// Un cache écrit avant que les titres d'origine soient connus peut contenir des traductions de YouTube :
+    /// on les corrige sans relancer la recherche.
+    private func restoreCachedTitles(_ id: String, cached: CategoryCache.Entry) async {
+        var rows = cached.rows
+        for index in rows.indices { rows[index].items = await OriginalTitles.shared.restore(rows[index].items) }
+        guard rows != cached.rows else { return }
+        categoryRows[id] = rows
+        guard ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil else { return }
+        var cache = readCategoryCache()
+        cache.entries[id] = .init(date: cached.date, rows: rows, art: cached.art)
         if let data = try? JSONEncoder().encode(cache) { try? data.write(to: categoryCacheFile, options: .atomic) }
     }
 
