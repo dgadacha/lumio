@@ -162,6 +162,12 @@ struct RootView: View {
                         .zIndex(4)
                 }
 
+                if state.remotePanelOpen, !playerCovers {
+                    RemotePanel()
+                        .transition(.opacity)
+                        .zIndex(5)
+                }
+
                 if let item = state.localSeries.map(LocalItem.series) ?? state.localMovie.map(LocalItem.movie) {
                     LocalDetailOverlay(item: item)
                         .id(item.id)
@@ -218,6 +224,7 @@ struct RootView: View {
         }
         .animation(.easeOut(duration: 0.2), value: state.toast)
         .animation(.easeOut(duration: 0.14), value: state.paletteOpen)
+        .animation(.easeOut(duration: 0.16), value: state.remotePanelOpen)
         .onAppear {
             // Au lancement, le champ de recherche ne doit pas capter le clavier : les flèches, Espace
             // et Entrée servent d'abord à parcourir les cartes.

@@ -473,6 +473,10 @@ enum DebugDriver {
                     // Lit en streaming le premier résultat, comme un clic sur « Regarder ».
                     if let video = state.results.first { await state.watch(video) }
                     log("watchfirst: \(state.playing?.video.title ?? "-") suite=\(state.playing?.upNext?.title ?? "-") chapitres=\(state.playing?.chapters.count ?? 0) planches=\(state.playing?.storyboard?.sheets.count ?? 0) erreur=\(state.streamError ?? "aucune")")
+                case "remotepanel":
+                    if argument != "état" { state.remotePanelOpen = argument != "off" }
+                    try? await Task.sleep(nanoseconds: 600_000_000)
+                    log("remotepanel: ouvert=\(state.remotePanelOpen) active=\(RemoteControl.shared.isEnabled) en marche=\(RemoteControl.shared.running) port=\(RemoteControl.shared.port) relié=\(RemoteControl.shared.phoneConnected)")
                 case "quit":
                     NSApp.terminate(nil)
                 default:

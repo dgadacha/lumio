@@ -178,6 +178,9 @@ final class FocusNav: ObservableObject {
     enum Direction { case left, right, up, down }
 
     @Published private(set) var focused: UUID?
+    /// Tant que la télécommande navigue, un pointeur posé sur les cartes n'efface pas la sélection.
+    var remoteUntil = Date.distantPast
+    var remoteNavigating: Bool { Date() < remoteUntil }
     private var entries: [UUID: Entry] = [:]
 
     func register(_ key: UUID, frame: CGRect, activate: @escaping () -> Void, play: (() -> Void)?) {
@@ -404,6 +407,20 @@ final class KeyRouter {
         return window.attachedSheet == nil && NSApp.modalWindow == nil
     }
 
+    /// Touche envoyée par la télécommande : elle suit exactement le chemin d'une touche du clavier,
+    /// même quand Lumio n'est pas au premier plan. Renvoie vrai si elle a été traitée.
+    func remote(keyCode: UInt16) -> Bool {
+        guard let window = FocusNav.mainWindow else { return false }
+        // Une saisie restée en cours avalerait les flèches.
+        if window.firstResponder is NSTextView { window.makeFirstResponder(nil) }
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+            isARepeat: false, keyCode: keyCode) else { return false }
+        FocusNav.shared.remoteUntil = Date().addingTimeInterval(4)
+        return !key(event)
+    }
+
     /// Renvoie vrai si la touche n'a pas été traitée et doit suivre son chemin habituel.
     private func key(_ event: NSEvent) -> Bool {
         guard let state, inMainWindow(event) else { return true }
@@ -461,6 +478,12 @@ final class KeyRouter {
             return true
         }
 
+
+        if state.remotePanelOpen {
+            guard event.keyCode == 53 else { return true }
+            state.remotePanelOpen = false
+            return false
+        }
 
         if state.detail != nil || state.localSeries != nil || state.localMovie != nil {
             switch event.keyCode {

@@ -450,6 +450,8 @@ final class AppState: ObservableObject {
     var restoringRoute = false
     var routeWatch: AnyCancellable?
     @Published var paletteOpen = false
+    /// Panneau « Télécommande » (QR code) affiché par-dessus la page.
+    @Published var remotePanelOpen = false
     @Published var toast: Toast?
     /// Incrémenté pour demander le focus du champ de recherche.
     @Published var searchFocusRequest = 0
@@ -566,6 +568,7 @@ final class AppState: ObservableObject {
         loadCachedSuggestions()
         startRouteTracking()
         KeyRouter.shared.install(self)
+        RemoteControl.shared.install(self)
         DebugDriver.startIfRequested(self)
     }
 

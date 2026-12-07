@@ -10,6 +10,7 @@ struct Sidebar: View {
     @EnvironmentObject var subscriptions: Subscriptions
     @AppStorage("sidebarCollapsed") private var collapsed = false
     @AppStorage(TVMode.key) private var tvMode = false
+    @AppStorage(RemoteControl.enabledKey) private var remoteEnabled = false
 
     static let expandedWidth: CGFloat = 240
     static let collapsedWidth: CGFloat = 76
@@ -73,6 +74,15 @@ struct Sidebar: View {
 
             Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
                 .padding(.horizontal, 16).padding(.vertical, 8)
+            Button { state.remotePanelOpen = true } label: {
+                SidebarRow(title: "Télécommande", selected: false, collapsed: collapsed, badge: 0) {
+                    Image(systemName: "iphone.radiowaves.left.and.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(remoteEnabled ? Theme.accent : Theme.dim)
+                }
+            }
+            .buttonStyle(.plain)
+            .help("Piloter Lumio depuis un téléphone")
             Button { TVMode.toggle() } label: {
                 SidebarRow(title: tvMode ? "Quitter le mode TV" : "Mode TV", selected: false, collapsed: collapsed, badge: 0) {
                     Image(systemName: tvMode ? "tv.fill" : "tv")

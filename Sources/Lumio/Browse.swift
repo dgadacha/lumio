@@ -90,7 +90,7 @@ struct VideoCard: View {
             hover = inside
             expandTask?.cancel()
             if inside {
-                FocusNav.shared.clear()
+                if !FocusNav.shared.remoteNavigating { FocusNav.shared.clear() }
                 expandTask = Task {
                     try? await Task.sleep(nanoseconds: 550_000_000)
                     guard !Task.isCancelled else { return }

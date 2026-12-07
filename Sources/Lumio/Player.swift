@@ -922,7 +922,8 @@ struct PlayerView: View {
     }
 
     private func close() {
-        if NSApp.keyWindow?.styleMask.contains(.fullScreen) == true { model.toggleFullScreen() }
+        // En mode TV, la fenêtre reste en plein écran quand le lecteur se ferme.
+        if !TVMode.isOn, NSApp.keyWindow?.styleMask.contains(.fullScreen) == true { model.toggleFullScreen() }
         state.playing = nil
     }
 

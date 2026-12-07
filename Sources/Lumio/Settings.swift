@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage("autoplayNext") private var autoplayNext = true
     @AppStorage("hoverPreview") private var hoverPreview = true
     @AppStorage(TVMode.key) private var tvMode = false
+    @AppStorage(RemoteControl.enabledKey) private var remoteEnabled = false
     @State private var rowsText = ""
     @State private var keyDraft = ""
     @State private var keySaved = APIKeyStore.hasKey
@@ -80,6 +81,18 @@ struct SettingsView: View {
                     }
                 }
                 .toggleStyle(.switch)
+                Divider().overlay(Color.white.opacity(0.1))
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Télécommande sur le téléphone").font(.system(size: 13.5, weight: .semibold))
+                        Text(remoteEnabled ? "Activée : un téléphone du même réseau peut piloter Lumio après avoir scanné le QR code."
+                             : "Désactivée. Une fois activée, un QR code relie votre téléphone, sans rien installer.")
+                            .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    }
+                    Spacer()
+                    Button(remoteEnabled ? "Afficher le QR code" : "Configurer") { state.remotePanelOpen = true }
+                        .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.14), text: .white))
+                }
                 Divider().overlay(Color.white.opacity(0.1))
                 Toggle(isOn: $hoverPreview) {
                     VStack(alignment: .leading, spacing: 3) {

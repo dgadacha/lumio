@@ -97,6 +97,9 @@ final class PaletteModel: ObservableObject {
             state.tab = .home
             state.editingHome = true
         })
+        list.append(PaletteItem(id: "remote", symbol: "iphone.radiowaves.left.and.right", title: "Télécommande sur le téléphone", subtitle: "Action") {
+            state.remotePanelOpen = true
+        })
         list.append(PaletteItem(id: "tv-mode", symbol: "tv", title: TVMode.isOn ? "Quitter le mode TV" : "Passer en mode TV", subtitle: "Action") {
             TVMode.toggle()
         })

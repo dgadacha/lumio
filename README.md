@@ -100,6 +100,14 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
   commandes du lecteur, sous-titres) grandit d'un même facteur, calculé d'après la taille de
   l'écran, et la fenêtre passe en plein écran. Il s'active par le bouton « Mode TV » du menu latéral,
   `⌃⌘T`, la palette ou les Réglages ; les flèches, Entrée et Échap suffisent ensuite pour tout parcourir.
+- **Télécommande sur le téléphone** : Lumio affiche un QR code (bouton « Télécommande » du menu
+  latéral, palette ou Réglages) ; le téléphone le scanne et ouvre une page qui pilote l'app, sans
+  rien installer. Lecture et pause, avance, volume, vidéo suivante, croix directionnelle, pages,
+  mode TV, et une recherche dont les résultats se lancent sur l'écran. Elle est éteinte par défaut.
+  Une fois activée, Lumio écoute sur le réseau local (port 8642, HTTP simple) : chaque appel porte
+  un lien secret transmis par le QR code, seules les adresses d'un réseau privé sont servies, et la
+  page ne donne accès ni aux fichiers, ni aux réglages, ni aux téléchargements. À réserver au réseau
+  de la maison ; « Nouveau lien » révoque les téléphones déjà reliés.
 - **Retour et suivant** : les flèches de la barre du haut, `⌘[` / `⌘]`, `⌘←` / `⌘→`, les boutons
   latéraux de la souris ou le balayage à trois doigts ramènent à la page précédente, fiche ouverte
   et position de défilement comprises.
@@ -267,6 +275,9 @@ pour les téléchargements.
 | `Browse.swift` | Accueil, rangées, recherche, bibliothèque, téléchargements |
 | `Detail.swift` | Fiche d'une vidéo et options de téléchargement |
 | `MediaParser.swift` | Classement des fichiers en séries, saisons, épisodes et films, d'après leur nom |
+| `Remote.swift` | Télécommande : serveur HTTP local, jeton, liste fermée des commandes |
+| `RemotePage.swift` | La page servie au téléphone (styles, icônes et script dans un seul fichier) |
+| `RemotePanel.swift` | Panneau « Télécommande » de l'app : QR code, adresse, activation |
 | `Sidebar.swift` | Menu latéral pliable : pages de l'app et chaînes suivies |
 | `SubscriptionsView.swift` | Onglet « Mes abonnements » : chaînes suivies et fil de leurs vidéos |
 | `Collections.swift` | Listes de l'utilisateur : vidéos à regarder plus tard, chaînes suivies et leur fil |
