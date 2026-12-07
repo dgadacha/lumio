@@ -219,8 +219,11 @@ enum DebugDriver {
                 case "localseries":
                     // localseries <clé> : ouvre la page d'une série.
                     state.tab = .local
-                    state.localSeries = state.local.catalog.series.first { $0.id == argument }
-                    log("localseries \(argument): \(state.localSeries == nil ? "introuvable" : "ouverte")")
+                    // « multi » : la première série qui compte plusieurs saisons, sans avoir à la nommer.
+                    state.localSeries = argument == "multi"
+                        ? state.local.catalog.series.first { $0.seasons.count > 1 } ?? state.local.catalog.series.first
+                        : state.local.catalog.series.first { $0.id == argument }
+                    log("localseries: \(state.localSeries == nil ? "introuvable" : "ouverte, \(state.localSeries?.seasons.count ?? 0) saison(s)")")
                 case "localplay":
                     // localplay <clé> <saison> <épisode> : lit un épisode. Les positions ne sont pas écrites
                     // sous le pilote de test (voir LocalLibrary.record).

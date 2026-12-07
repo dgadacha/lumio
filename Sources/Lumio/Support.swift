@@ -310,12 +310,24 @@ struct Chip: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .keyFocusable(radius: 16, enabled: enabled, activate: action)
     }
 }
 
-struct PrimaryButtonStyle: ButtonStyle {
+/// Bouton principal de l'app. Il s'inscrit de lui-même au parcours clavier et télécommande.
+struct PrimaryButtonStyle: PrimitiveButtonStyle {
     var fill: Color = .white
     var text: Color = .black
+
+    func makeBody(configuration: Configuration) -> some View {
+        FocusableButton(trigger: configuration.trigger) { configuration.label }
+            .buttonStyle(PrimaryButtonFace(fill: fill, text: text))
+    }
+}
+
+private struct PrimaryButtonFace: ButtonStyle {
+    var fill: Color
+    var text: Color
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -331,6 +343,8 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct IconButton: View {
     let symbol: String
     var size: CGFloat = 15
+    /// Faux pour un bouton que le clavier remplace déjà (la croix d'une fiche : Échap).
+    var focusable = true
     let action: () -> Void
     @State private var hover = false
 
@@ -345,5 +359,6 @@ struct IconButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
+        .keyFocusable(radius: size * 1.15, enabled: focusable, activate: action)
     }
 }

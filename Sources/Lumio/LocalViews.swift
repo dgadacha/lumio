@@ -332,7 +332,7 @@ struct LocalDetailOverlay: View {
         .frame(height: 440)
         .clipped()
         .overlay(alignment: .topTrailing) {
-            IconButton(symbol: "xmark", size: 14) { close() }.padding(16)
+            IconButton(symbol: "xmark", size: 14, focusable: false) { close() }.padding(16)
         }
     }
 
@@ -517,19 +517,22 @@ struct LocalDetailOverlay: View {
             HStack {
                 Text("Épisodes").font(.system(size: 21, weight: .bold))
                 Spacer()
-                if series.seasons.count > 1 {
-                    Menu {
-                        ForEach(series.seasons, id: \.self) { number in
-                            Button("Saison \(number) (\(series.episodes(in: number).count) épisodes)") { season = number }
-                        }
-                    } label: {
-                        Text("Saison \(shown)").font(.system(size: 14, weight: .semibold))
-                    }
-                    .menuStyle(.borderedButton)
-                    .fixedSize()
-                } else {
+                if series.seasons.count <= 1 {
                     Text("Saison \(shown)").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.dim)
                 }
+            }
+            // Une pastille par saison : elles se choisissent aussi aux flèches et à la télécommande.
+            if series.seasons.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(series.seasons, id: \.self) { number in
+                            Chip(label: "Saison \(number)", detail: "\(series.episodes(in: number).count) ép.",
+                                 selected: number == shown) { season = number }
+                        }
+                    }
+                    .padding(.vertical, 6).padding(.horizontal, 6)
+                }
+                .padding(.horizontal, -6)
             }
             VStack(spacing: 2) {
                 ForEach(series.episodes(in: shown)) { episode in
@@ -614,6 +617,7 @@ struct LocalEpisodeRow: View {
         .buttonStyle(.plain)
         .disabled(state.localPreparing != nil)
         .onHover { hover = $0 }
+        .keyFocusable(radius: 8, enabled: state.localPreparing == nil) { Task { await state.playLocal(path: episode.path) } }
         .task(id: episode.path) { duration = await MediaInspector.shared.probe(episode.path)?.duration ?? 0 }
         .contextMenu {
             Button("Afficher dans le Finder") {

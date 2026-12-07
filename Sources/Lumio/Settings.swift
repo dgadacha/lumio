@@ -198,6 +198,7 @@ struct SettingsView: View {
                         Image(systemName: "minus.circle.fill").font(.system(size: 15))
                     }
                     .buttonStyle(.plain).foregroundStyle(Theme.faint)
+                    .keyFocusable(radius: 9) { local.folders.removeAll { $0 == folder } }
                     .help("Ne plus analyser ce dossier")
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
@@ -389,6 +390,7 @@ private struct SettingsTab: View {
         .buttonStyle(.plain)
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.15), value: selected)
+        .keyFocusable(radius: 17, activate: action)
     }
 }
 
@@ -512,21 +514,28 @@ struct SettingsSwitchStyle: ToggleStyle {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+        .keyFocusable(radius: 12) { configuration.isOn.toggle() }
     }
 }
 
 /// Bouton des réglages : discret par défaut, plein pour l'action principale, rouge pour ce qui efface.
-struct SettingsButtonStyle: ButtonStyle {
+struct SettingsButtonStyle: PrimitiveButtonStyle {
     enum Kind { case normal, prominent, destructive }
     var kind: Kind = .normal
 
     func makeBody(configuration: Configuration) -> some View {
-        Face(kind: kind, configuration: configuration)
+        FocusableButton(radius: 7, trigger: configuration.trigger) { configuration.label }
+            .buttonStyle(FaceStyle(kind: kind))
+    }
+
+    private struct FaceStyle: ButtonStyle {
+        let kind: Kind
+        func makeBody(configuration: Configuration) -> some View { Face(kind: kind, configuration: configuration) }
     }
 
     private struct Face: View {
         let kind: Kind
-        let configuration: Configuration
+        let configuration: ButtonStyleConfiguration
         @Environment(\.isEnabled) private var enabled
         @State private var hover = false
 
@@ -650,6 +659,7 @@ struct StoragePanel: View {
                         Spacer()
                         Button { pendingDelete = item } label: { Image(systemName: "trash") }
                             .buttonStyle(.plain).foregroundStyle(Theme.dim)
+                            .keyFocusable(radius: 6) { pendingDelete = item }
                             .help("Mettre à la corbeille")
                     }
                     .padding(.horizontal, 16).padding(.vertical, 10)

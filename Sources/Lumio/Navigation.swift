@@ -171,6 +171,8 @@ final class FocusNav: ObservableObject {
 
     struct Entry {
         var frame: CGRect
+        /// 0 : la page. 1 : une fiche ouverte par-dessus. Négatif : jamais parcouru (lecteur, panneaux).
+        var layer = 0
         var activate: () -> Void
         var play: (() -> Void)?
     }
@@ -182,9 +184,20 @@ final class FocusNav: ObservableObject {
     var remoteUntil = Date.distantPast
     var remoteNavigating: Bool { Date() < remoteUntil }
     private var entries: [UUID: Entry] = [:]
+    /// Dernière sélection de chaque couche : en refermant une fiche, on retrouve la carte d'où l'on venait.
+    private var remembered: [Int: UUID] = [:]
 
-    func register(_ key: UUID, frame: CGRect, activate: @escaping () -> Void, play: (() -> Void)?) {
-        entries[key] = Entry(frame: frame, activate: activate, play: play)
+    /// La couche que parcourent les flèches : la fiche ouverte si elle a de quoi être parcourue, sinon la page.
+    var activeLayer: Int { max(0, entries.values.map(\.layer).max() ?? 0) }
+
+    /// La sélection, si elle appartient bien à la couche parcourue.
+    private var current: (key: UUID, entry: Entry)? {
+        guard let focused, let entry = entries[focused], entry.layer == activeLayer else { return nil }
+        return (focused, entry)
+    }
+
+    func register(_ key: UUID, frame: CGRect, layer: Int = 0, activate: @escaping () -> Void, play: (() -> Void)?) {
+        entries[key] = Entry(frame: frame, layer: layer, activate: activate, play: play)
     }
 
     func remove(_ key: UUID) {
@@ -196,16 +209,16 @@ final class FocusNav: ObservableObject {
         if focused != nil { focused = nil }
     }
 
-    var hasFocus: Bool { focused != nil }
+    var hasFocus: Bool { current != nil }
 
     func activate() -> Bool {
-        guard let focused, let entry = entries[focused] else { return false }
+        guard let entry = current?.entry else { return false }
         entry.activate()
         return true
     }
 
     func play() -> Bool {
-        guard let focused, let entry = entries[focused] else { return false }
+        guard let entry = current?.entry else { return false }
         (entry.play ?? entry.activate)()
         return true
     }
@@ -215,15 +228,26 @@ final class FocusNav: ObservableObject {
     func move(_ direction: Direction, retry: Bool = true) -> Bool {
         guard let window = Self.mainWindow, let content = window.contentView else { return false }
         let visible = CGRect(x: 0, y: 0, width: content.bounds.width, height: content.bounds.height)
-        let shown = entries.filter { $0.value.frame.intersects(visible) && $0.value.frame.width > 20 }
+        let layer = activeLayer
+        // Une fiche construit tout son contenu d'un coup : ses lignes hors écran comptent aussi.
+        let shown = entries.filter {
+            $0.value.layer == layer && $0.value.frame.width > 20 && (layer > 0 || $0.value.frame.intersects(visible))
+        }
         guard !shown.isEmpty else { return false }
 
-        guard let current = focused.flatMap({ entries[$0] }), let currentKey = focused else {
+        guard let (currentKey, current) = self.current else {
+            // De retour sur une couche déjà parcourue : on reprend là où l'on était.
+            if let key = remembered[layer], shown[key] != nil {
+                focus(key)
+                return true
+            }
             // Première flèche : la première carte entièrement visible sous la barre du haut.
+            // Dans une fiche, on part du bouton principal (à gauche, sous le titre) plutôt que des icônes du coin.
+            func rank(_ frame: CGRect) -> (CGFloat, CGFloat) { layer > 0 ? (frame.minX, frame.minY) : ((frame.minY / 12).rounded(), frame.minX) }
             let start = shown
                 .filter { $0.value.frame.minY >= 64 && $0.value.frame.maxY <= visible.maxY && $0.value.frame.minX >= 0 }
-                .min { ($0.value.frame.minY, $0.value.frame.minX) < ($1.value.frame.minY, $1.value.frame.minX) }
-                ?? shown.min { ($0.value.frame.minY, $0.value.frame.minX) < ($1.value.frame.minY, $1.value.frame.minX) }
+                .min { rank($0.value.frame) < rank($1.value.frame) }
+                ?? shown.min { rank($0.value.frame) < rank($1.value.frame) }
             if let start { focus(start.key) }
             return true
         }
@@ -259,6 +283,7 @@ final class FocusNav: ObservableObject {
 
     private func focus(_ key: UUID) {
         focused = key
+        if let layer = entries[key]?.layer { remembered[layer] = key }
         guard let frame = entries[key]?.frame, let content = Self.mainWindow?.contentView else { return }
         Self.reveal(frame, in: content)
     }
@@ -280,10 +305,12 @@ final class FocusNav: ObservableObject {
     private static func reveal(_ frame: CGRect, in content: NSView) {
         // Les coordonnées de SwiftUI partent du coin haut gauche de la fenêtre, celles d'AppKit du bas.
         let inWindow = CGRect(x: frame.minX, y: content.bounds.height - frame.maxY, width: frame.width, height: frame.height)
+        // Dans une fiche, la ligne visée peut être sous le bas de la fenêtre : la fiche défile quand même.
+        let sheet = modalOpen ? pageScroll(in: content) : nil
         for scroll in scrollViews(in: content) {
             guard let document = scroll.documentView, scroll.window != nil else { continue }
             let area = scroll.convert(scroll.bounds, to: nil)
-            guard area.intersects(inWindow) else { continue }
+            guard area.intersects(inWindow) || scroll === sheet else { continue }
             let target = document.convert(inWindow, from: nil)
             let clip = scroll.contentView
             let seen = clip.bounds
@@ -320,14 +347,24 @@ final class FocusNav: ObservableObject {
     }
 
     var debugSummary: String {
-        "cartes=\(entries.count) sélection=\(focused.flatMap { entries[$0] }.map { "(\(Int($0.frame.minX)),\(Int($0.frame.minY)))" } ?? "aucune")"
+        "cartes=\(entries.count) couche=\(activeLayer):\(entries.values.filter { $0.layer == activeLayer }.map { "(\(Int($0.frame.minX)),\(Int($0.frame.minY)))" }.sorted().prefix(6).joined()) sélection=\(focused.flatMap { entries[$0] }.map { "(\(Int($0.frame.minX)),\(Int($0.frame.minY)))" } ?? "aucune")"
+    }
+
+    /// Vrai quand une fiche recouvre la page (tenu à jour par le routeur de touches).
+    static var modalOpen = false
+
+    /// La zone qui défile de haut en bas : la fiche ouverte s'il y en a une, sinon la page.
+    private static func pageScroll(in content: NSView) -> NSScrollView? {
+        let candidates = scrollViews(in: content)
+            .filter { ($0.documentView?.frame.height ?? 0) > $0.contentView.bounds.height + 1 && $0.window != nil }
+        // La fiche vient après la page dans la fenêtre, et couvre comme elle toute la largeur utile.
+        return modalOpen
+            ? candidates.filter { $0.frame.width >= content.bounds.width * 0.5 }.last ?? candidates.last
+            : candidates.max { $0.frame.height * $0.frame.width < $1.frame.height * $1.frame.width }
     }
 
     static func scrollPage(by fraction: CGFloat, in content: NSView) {
-        let vertical = scrollViews(in: content)
-            .filter { ($0.documentView?.frame.height ?? 0) > $0.contentView.bounds.height + 1 && $0.window != nil }
-            .max { $0.frame.height * $0.frame.width < $1.frame.height * $1.frame.width }
-        guard let scroll = vertical, let document = scroll.documentView else { return }
+        guard let scroll = pageScroll(in: content), let document = scroll.documentView else { return }
         let clip = scroll.contentView
         var origin = clip.bounds.origin
         origin.y += clip.bounds.height * fraction * (document.isFlipped ? 1 : -1)
@@ -345,7 +382,10 @@ struct KeyFocusable: ViewModifier {
     var radius: CGFloat = 6
     let activate: () -> Void
     var play: (() -> Void)? = nil
+    var enabled = true
     @State private var key = UUID()
+    @State private var frame = CGRect.zero
+    @Environment(\.focusLayer) private var layer
     @ObservedObject private var nav = FocusNav.shared
 
     func body(content: Content) -> some View {
@@ -358,15 +398,46 @@ struct KeyFocusable: ViewModifier {
                     .allowsHitTesting(false)
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                nav.register(key, frame: frame, activate: activate, play: play)
+                self.frame = frame
+                if enabled { nav.register(key, frame: frame, layer: layer, activate: activate, play: play) }
+            }
+            .onChange(of: enabled) { _, enabled in
+                if enabled { nav.register(key, frame: frame, layer: layer, activate: activate, play: play) }
+                else { nav.remove(key) }
             }
             .onDisappear { nav.remove(key) }
     }
 }
 
 extension View {
-    func keyFocusable(radius: CGFloat = 6, activate: @escaping () -> Void, play: (() -> Void)? = nil) -> some View {
-        modifier(KeyFocusable(radius: radius, activate: activate, play: play))
+    func keyFocusable(radius: CGFloat = 6, enabled: Bool = true, activate: @escaping () -> Void, play: (() -> Void)? = nil) -> some View {
+        modifier(KeyFocusable(radius: radius, activate: activate, play: play, enabled: enabled))
+    }
+}
+
+private struct FocusLayerKey: EnvironmentKey {
+    static let defaultValue = 0
+}
+
+extension EnvironmentValues {
+    /// Couche de parcours des vues placées dessous : voir `FocusNav.Entry.layer`.
+    var focusLayer: Int {
+        get { self[FocusLayerKey.self] }
+        set { self[FocusLayerKey.self] = newValue }
+    }
+}
+
+/// Bouton inscrit au parcours clavier : Entrée fait ce que fait le clic. Sert aux styles de bouton,
+/// qui ne connaissent pas l'action mais peuvent la déclencher.
+struct FocusableButton<Label: View>: View {
+    var radius: CGFloat = 6
+    let trigger: () -> Void
+    @ViewBuilder var label: Label
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Button(action: trigger) { label }
+            .keyFocusable(radius: radius, enabled: enabled, activate: trigger)
     }
 }
 
@@ -424,6 +495,7 @@ final class KeyRouter {
     /// Renvoie vrai si la touche n'a pas été traitée et doit suivre son chemin habituel.
     private func key(_ event: NSEvent) -> Bool {
         guard let state, inMainWindow(event) else { return true }
+        FocusNav.modalOpen = state.detail != nil || state.localSeries != nil || state.localMovie != nil
         let command = event.modifierFlags.contains(.command)
         let typing = event.window?.firstResponder is NSTextView
 
@@ -485,23 +557,31 @@ final class KeyRouter {
             return false
         }
 
+        let nav = FocusNav.shared
         if state.detail != nil || state.localSeries != nil || state.localMovie != nil {
+            // La fiche se parcourt comme une page : flèches entre ses boutons et ses épisodes, Entrée pour agir.
             switch event.keyCode {
             case 53:
                 state.detail = nil
                 state.localSeries = nil
                 state.localMovie = nil
                 return false
+            case 123: return !nav.move(.left)
+            case 124: return !nav.move(.right)
+            case 125: return !nav.move(.down)
+            case 126: return !nav.move(.up)
             case 36, 76, 49:
-                guard let video = state.detail else { return true }
-                Task { await state.watch(video) }
-                return false
+                if nav.activate() { return false }
+                // Rien de sélectionné : Entrée lance la vidéo de la fiche, ou se pose sur le premier bouton.
+                if let video = state.detail {
+                    Task { await state.watch(video) }
+                    return false
+                }
+                return !nav.move(.down)
             default: return true
             }
         }
 
-        guard state.tab != .settings else { return true }
-        let nav = FocusNav.shared
         switch event.keyCode {
         case 123: return !nav.move(.left)
         case 124: return !nav.move(.right)

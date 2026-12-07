@@ -158,12 +158,14 @@ struct RootView: View {
                 // sous le lecteur.
                 if state.paletteOpen, !playerCovers {
                     PaletteView()
+                        .environment(\.focusLayer, -1)
                         .transition(.opacity)
                         .zIndex(4)
                 }
 
                 if state.remotePanelOpen, !playerCovers {
                     RemotePanel()
+                        .environment(\.focusLayer, -1)
                         .transition(.opacity)
                         .zIndex(5)
                 }
@@ -171,6 +173,7 @@ struct RootView: View {
                 if let item = state.localSeries.map(LocalItem.series) ?? state.localMovie.map(LocalItem.movie) {
                     LocalDetailOverlay(item: item)
                         .id(item.id)
+                        .environment(\.focusLayer, 1)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
                         .zIndex(2)
                 }
@@ -178,6 +181,7 @@ struct RootView: View {
                 if let video = state.detail {
                     DetailOverlay(video: video)
                         .id(video.id)
+                        .environment(\.focusLayer, 1)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
                         .zIndex(2)
                 }
@@ -187,6 +191,7 @@ struct RootView: View {
             if let media = state.playing {
                 PlayerView(media: media)
                     .id(media.id)
+                    .environment(\.focusLayer, -1)
                     .ignoresSafeArea()
                     .transition(.opacity)
                     .zIndex(3)
@@ -221,6 +226,7 @@ struct RootView: View {
                 }
             }
             .modifier(InterfaceScale())
+            .environment(\.focusLayer, -1)
         }
         .animation(.easeOut(duration: 0.2), value: state.toast)
         .animation(.easeOut(duration: 0.14), value: state.paletteOpen)

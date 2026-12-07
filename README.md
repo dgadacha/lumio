@@ -119,6 +119,8 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
   catégorie, un film ou une série du disque, une vidéo déjà croisée, ou lancer une recherche.
 - **Au clavier** : les flèches parcourent les cartes, `Entrée` ouvre la fiche, `Espace` lance la
   lecture, `Échap` ferme. `⌘F` ou `/` place le curseur dans la recherche ; la flèche bas en ressort.
+  Les flèches parcourent aussi les boutons, les fiches ouvertes (épisodes, saisons, options de
+  téléchargement) et les Réglages : tout ce qui se fait au clavier se fait depuis la télécommande.
 - **Cartes** : après un court survol, la vidéo joue quelques secondes dans la vignette, sans le son,
   et trois boutons apparaissent (regarder, mettre de côté, télécharger). Le nom de la chaîne, sous la
   carte, mène à sa page. Une pastille « Vu » marque les vidéos regardées jusqu'au bout. L'aperçu se

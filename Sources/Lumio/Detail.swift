@@ -147,7 +147,7 @@ struct DetailOverlay: View {
                     state.toggleLater(current)
                 }
                 .help(watchLater.contains(video.id) ? "Retirer de « À regarder plus tard »" : "À regarder plus tard")
-                IconButton(symbol: "xmark", size: 14) { state.detail = nil }
+                IconButton(symbol: "xmark", size: 14, focusable: false) { state.detail = nil }
             }
             .padding(16)
         }
