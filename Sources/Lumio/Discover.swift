@@ -135,7 +135,13 @@ extension AppState {
         do {
             let ideas: [ChannelIdea]
             if let names { ideas = names.map { ChannelIdea(name: $0, reason: "") } }
-            else { ideas = try await ClaudeClient.channelIdeas(similarTo: name, following: subscriptions.channels.map(\.name)) }
+            else {
+                // Les titres déjà chargés sur la page de la chaîne disent à Claude ce qu'on y regarde vraiment.
+                let titles = categoryRows.first { $0.value.contains { $0.items.contains { $0.channelID == channelID } } }?
+                    .value.flatMap(\.items).filter { $0.channelID == channelID }.map(\.title) ?? []
+                ideas = try await ClaudeClient.channelIdeas(similarTo: name, titles: titles,
+                                                            following: subscriptions.channels.map(\.name))
+            }
             let hits = await resolve(ideas, excluding: [channelID])
             guard !hits.isEmpty else { similarErrors[channelID] = "Aucune chaîne proche n'a été trouvée."; return }
             similarChannels[channelID] = hits
@@ -171,7 +177,11 @@ extension AppState {
         do {
             let ideas: [ChannelIdea]
             if let names { ideas = names.map { ChannelIdea(name: $0, reason: "") } }
-            else { ideas = try await ClaudeClient.channelIdeas(similarTo: nil, following: followed.map(\.name)) }
+            else {
+                var samples: [String: [String]] = [:]
+                for video in subscriptions.feed { if let channel = video.channel { samples[channel, default: []].append(video.title) } }
+                ideas = try await ClaudeClient.channelIdeas(similarTo: nil, following: followed.map(\.name), samples: samples)
+            }
             let hits = await resolve(ideas, excluding: Set(followed.map(\.id)))
             guard !hits.isEmpty else { discoverError = "Aucune chaîne à proposer pour l'instant."; return }
             discoverChannels = hits

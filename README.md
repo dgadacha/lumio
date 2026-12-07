@@ -216,8 +216,8 @@ activez l'interrupteur.
 - **Le coût** est facturé sur votre clé. Lumio ne rappelle l'API que si la liste de vos vidéos ou de vos recherches a changé,
   au plus une fois par heure, ou quand vous cliquez sur « Actualiser les suggestions ».
 - Claude propose des recherches, pas des vidéos : c'est yt-dlp qui remplit ensuite chaque rangée.
-- **Chaînes à découvrir** : pour proposer des chaînes, Lumio envoie le nom de la chaîne ouverte et
-  ceux de vos abonnements (60 au plus). Les propositions sont gardées en cache : Claude n'est rappelé
+- **Chaînes à découvrir** : pour proposer des chaînes, Lumio envoie le nom de la chaîne ouverte, les
+  titres de ses vidéos récentes, les noms de vos abonnements (60 au plus) et quelques titres récents de chacun. Les propositions sont gardées en cache : Claude n'est rappelé
   que sur demande, ou au plus une fois par jour quand vos abonnements ont changé.
 
 ### Films et séries déjà sur votre disque

@@ -42,7 +42,7 @@ YouTube n'est nécessaire : la liste reste sur votre Mac.
 
 Avec les suggestions par Claude activées (**Réglages → Accueil**), Lumio propose aussi des chaînes :
 le bouton **Chaînes similaires** sur la page d'une chaîne, et la rangée **Chaînes à découvrir** en haut
-de vos abonnements. Seuls le nom de la chaîne ouverte et ceux de vos abonnements sont envoyés.
+de vos abonnements. Seuls les noms de la chaîne ouverte et de vos abonnements, avec les titres de leurs vidéos récentes, sont envoyés.
 
 ## Dans le lecteur
 

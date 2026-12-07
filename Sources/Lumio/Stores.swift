@@ -1093,6 +1093,8 @@ final class AppState: ObservableObject {
                 aiError = "Les suggestions de Claude n'ont donné aucun résultat."
                 return
             }
+            // Sous le pilote de test, le cache des suggestions de l'utilisateur n'est pas réécrit.
+            guard ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil else { return }
             let cache = SuggestionCache(date: Date(), fingerprint: profile.fingerprint, rows: rows)
             if let data = try? JSONEncoder().encode(cache) { try? data.write(to: aiCacheFile, options: .atomic) }
         } catch {
