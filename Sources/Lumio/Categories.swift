@@ -220,6 +220,25 @@ struct CategoryView: View {
     @EnvironmentObject var library: Library
     @EnvironmentObject var subscriptions: Subscriptions
 
+    /// Chaînes proches, une fois demandées par le bouton de l'en-tête.
+    @ViewBuilder private func similar(_ channelID: String) -> some View {
+        let hits = state.similarChannels[channelID] ?? []
+        if !hits.isEmpty || state.similarLoading.contains(channelID) || state.similarErrors[channelID] != nil {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Chaînes similaires").font(.system(size: 19, weight: .bold))
+                if !hits.isEmpty {
+                    ChannelIdeasRow(hits: hits)
+                } else if state.similarLoading.contains(channelID) {
+                    Text("Claude cherche des chaînes proches, puis Lumio les vérifie sur YouTube…")
+                        .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                } else if let error = state.similarErrors[channelID] {
+                    Text(error).font(.system(size: 13)).foregroundStyle(Theme.dim)
+                }
+            }
+            .padding(.horizontal, 48)
+        }
+    }
+
     var body: some View {
         let factory = CardFactory(state: state, library: library)
         let rows = state.categoryRows[category.id] ?? []
@@ -227,6 +246,8 @@ struct CategoryView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 26) {
                 header
+
+                if let channelID = category.channelID { similar(channelID) }
 
                 // Une chaîne sans rangée thématique s'affiche en grille, comme un catalogue.
                 if rows.count == 1, category.rows.count == 1, let only = rows.first {
@@ -313,6 +334,10 @@ struct CategoryView: View {
                             .padding(.horizontal, 12).padding(.vertical, 5)
                             .foregroundStyle(following ? Color.white : Color.black)
                             .background(following ? Color.white.opacity(0.16) : Color.white, in: Capsule())
+                        IdeaButton(title: "Chaînes similaires", busy: state.similarLoading.contains(channelID)) {
+                            Task { await state.loadSimilar(channelID: channelID, name: category.name, force: state.similarChannels[channelID] != nil) }
+                        }
+                        .help("Demander à Claude des chaînes proches de celle-ci")
                     }
                 }
             }

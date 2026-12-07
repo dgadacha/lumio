@@ -49,6 +49,7 @@ struct SubscriptionsView: View {
                 }
             } else {
                 channelStrip
+                discover
                 toolbar
                 if subscriptions.feed.isEmpty {
                     if subscriptions.loading {
@@ -76,6 +77,7 @@ struct SubscriptionsView: View {
             }
         }
         .task { await subscriptions.refresh(force: false) }
+        .task(id: state.aiEnabled) { await state.loadDiscover(force: false) }
         .task(id: subscriptions.channels.map(\.id)) {
             // Les avatars arrivent un par un : une requête légère par chaîne, faite une seule fois.
             for channel in subscriptions.channels {
@@ -101,6 +103,31 @@ struct SubscriptionsView: View {
             .padding(.horizontal, 4)
         }
         .padding(.horizontal, -4)
+    }
+
+    /// Chaînes proposées par Claude d'après les abonnements ; absent tant que les suggestions sont désactivées.
+    @ViewBuilder private var discover: some View {
+        if state.aiEnabled {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    Text("Chaînes à découvrir").font(.system(size: 19, weight: .bold))
+                    IdeaButton(title: state.discoverChannels.isEmpty ? "Suggérer des chaînes" : "Autres idées",
+                               busy: state.discoverBusy) {
+                        Task { await state.loadDiscover(force: true) }
+                    }
+                    .help("Demander à Claude des chaînes d'après vos abonnements")
+                }
+                if !state.discoverChannels.isEmpty {
+                    ChannelIdeasRow(hits: state.discoverChannels.filter { !subscriptions.isFollowing($0.id) })
+                } else if state.discoverBusy {
+                    Text("Claude cherche des chaînes d'après vos abonnements, puis Lumio les vérifie sur YouTube…")
+                        .font(.system(size: 13)).foregroundStyle(Theme.dim)
+                } else if let error = state.discoverError {
+                    Text(error).font(.system(size: 13)).foregroundStyle(Theme.dim)
+                }
+            }
+            .padding(.vertical, 8)
+        }
     }
 
     private var toolbar: some View {

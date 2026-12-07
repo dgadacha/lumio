@@ -148,6 +148,8 @@ struct VideoDetail {
     /// Manifeste adaptatif (HLS) que le lecteur système lit sans téléchargement. Il expire après quelques heures.
     var streamURL: String? = nil
     var fetchedAt = Date()
+    /// Langue dans laquelle la vidéo a été tournée (« en-US »), quand YouTube en propose des doublages.
+    var originalLanguage: String? = nil
 
     /// Flux vidéo directs (HTTP), ceux que yt-dlp privilégie.
     var videoFormats: [YTFormat] {

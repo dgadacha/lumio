@@ -90,6 +90,8 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
 - **Écran de pause** : après un instant de pause, la vidéo se présente : titre, chaîne, chapitre en
   cours, description, temps restant et heure de fin, et la vidéo suivante en un clic.
 - **Chapitres** : ils sont marqués sur la barre de progression et nommés au survol.
+- **Langue d'origine** : une vidéo YouTube démarre toujours dans la langue où elle a été tournée,
+  jamais sur un doublage automatique. Les doublages restent disponibles dans le menu des pistes.
 - **Vidéo suivante** : en fin de vidéo, la suivante de la liste d'où vous venez (résultats, catégorie,
   abonnements, « À regarder plus tard ») démarre après un compte à rebours annulable. Réglable.
   Si la file d'attente n'est pas vide, c'est elle qui passe d'abord.
@@ -173,6 +175,9 @@ affiches, descriptions), **Téléchargements** (dossier, résolution par défaut
   chaîne. L'onglet **Mes abonnements** réunit vos chaînes (un clic ouvre leur page, un clic droit
   désabonne) et leurs dernières vidéos rangées par date, avec un filtre « Non vues » ; l'accueil en
   garde une rangée. Aucun compte YouTube n'est nécessaire : la liste reste sur votre Mac.
+- **Chaînes à découvrir** (avec les suggestions par Claude activées) : sur la page d'une chaîne, le
+  bouton « Chaînes similaires » propose des chaînes proches ; l'onglet **Mes abonnements** en suggère
+  d'après celles que vous suivez. Chaque nom proposé est vérifié sur YouTube avant d'être affiché.
 - **À regarder plus tard** : le signet de la fiche, ou le clic droit sur une carte, met une vidéo de
   côté. Elle apparaît dans une rangée dédiée de l'accueil.
 
@@ -211,6 +216,9 @@ activez l'interrupteur.
 - **Le coût** est facturé sur votre clé. Lumio ne rappelle l'API que si la liste de vos vidéos ou de vos recherches a changé,
   au plus une fois par heure, ou quand vous cliquez sur « Actualiser les suggestions ».
 - Claude propose des recherches, pas des vidéos : c'est yt-dlp qui remplit ensuite chaque rangée.
+- **Chaînes à découvrir** : pour proposer des chaînes, Lumio envoie le nom de la chaîne ouverte et
+  ceux de vos abonnements (60 au plus). Les propositions sont gardées en cache : Claude n'est rappelé
+  que sur demande, ou au plus une fois par jour quand vos abonnements ont changé.
 
 ### Films et séries déjà sur votre disque
 
@@ -362,6 +370,7 @@ pour les téléchargements.
 | `Navigation.swift` | Historique des pages, mémoire du défilement, routage des touches, parcours des cartes au clavier, messages avec annulation, squelettes de chargement |
 | `Palette.swift` | Palette de commandes |
 | `Preview.swift` | Aperçu vidéo au survol d'une carte |
+| `Discover.swift` | Chaînes similaires et chaînes à découvrir, proposées par Claude et vérifiées sur YouTube |
 | `Sponsors.swift` | Passages à sauter dans une vidéo (sponsors, intros, génériques) |
 | `Titles.swift` | Titres d'origine des vidéos, à la place des traductions de YouTube |
 | `Settings.swift` | Réglages |

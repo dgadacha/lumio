@@ -32,6 +32,8 @@ struct PlayableMedia: Identifiable, Hashable {
     var about: String? = nil
     /// Date de mise en ligne (« 20261026 »).
     var uploadDate: String? = nil
+    /// Langue d'origine de la vidéo, pour ne pas démarrer sur un doublage automatique.
+    var originalLanguage: String? = nil
 
     /// D'où vient ce qui est lu : cela décide des menus affichés et de l'endroit où la position est mémorisée.
     enum Source: Hashable {
@@ -89,6 +91,7 @@ struct PlayableMedia: Identifiable, Hashable {
         self.upNext = upNext
         about = detail.description
         uploadDate = detail.uploadDate
+        originalLanguage = detail.originalLanguage
         let summary = detail.summary
         id = "stream-\(summary.id)"
         video = summary
@@ -213,6 +216,12 @@ final class PlayerModel: ObservableObject {
         playerItem = AVPlayerItem(asset: asset)
         // Les sous-titres sont dessinés par l'app : on coupe ceux intégrés au fichier pour éviter le doublon.
         player.appliesMediaSelectionCriteriaAutomatically = false
+        // Langue d'origine demandée avant même la première image, pour ne pas entendre un doublage au démarrage.
+        if media.isStream, let original = media.originalLanguage {
+            player.setMediaSelectionCriteria(
+                AVPlayerMediaSelectionCriteria(preferredLanguages: [original], preferredMediaCharacteristics: nil),
+                forMediaCharacteristic: .audible)
+        }
         player.replaceCurrentItem(with: playerItem)
         // Le générateur d'images ne sait lire qu'un fichier : pas d'aperçu pour un flux en streaming.
         miniAvailable = media.kind == .video
@@ -595,6 +604,14 @@ final class PlayerModel: ObservableObject {
         audioChoices = group.options.enumerated().map { index, option in
             AudioChoice(id: index, label: option.displayName, language: option.extendedLanguageTag ?? option.locale?.identifier)
         }
+        // Une vidéo YouTube démarre dans sa langue d'origine, jamais sur un doublage : la langue mémorisée
+        // ne vaut que pour les fichiers du disque.
+        if media.isStream, let original = media.originalLanguage,
+           let match = audioChoices.first(where: { $0.language?.lowercased() == original.lowercased() })
+               ?? audioChoices.first(where: { Self.sameLanguage($0.language, original) }) {
+            select(audio: match.id, remember: false)
+            return
+        }
         let preferred = UserDefaults.standard.string(forKey: "audioLanguage")
         if let preferred, let match = audioChoices.first(where: { Self.sameLanguage($0.language, preferred) }) {
             select(audio: match.id, remember: false)
@@ -617,7 +634,8 @@ final class PlayerModel: ObservableObject {
         guard let group = audioGroup, group.options.indices.contains(index) else { return }
         playerItem.select(group.options[index], in: group)
         audioChoice = index
-        if remember, let language = audioChoices.first(where: { $0.id == index })?.language {
+        // Un doublage choisi sur une vidéo YouTube vaut pour cette vidéo seulement.
+        if remember, !media.isStream, let language = audioChoices.first(where: { $0.id == index })?.language {
             UserDefaults.standard.set(language, forKey: "audioLanguage")
         }
     }

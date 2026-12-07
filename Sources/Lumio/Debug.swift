@@ -191,6 +191,17 @@ enum DebugDriver {
                 case "datacheck":
                     // Ce que l'app a relu des fichiers de données réels, à comparer à leur contenu brut.
                     log("datacheck: bibliothèque=\(state.library.items.count) historique=\(state.history.entries.count) positions=\(state.local.positions.count) fiches=\(state.local.info.count) séries=\(state.local.catalog.series.count) accueil=\(state.rows.count) suggestions=\(state.aiRows.count) plus-tard=\(state.watchLater.videos.count) abonnements=\(state.subscriptions.channels.count)")
+                case "similar":
+                    // similar <nom|nom|…> : chaînes similaires de la chaîne ouverte, avec ces noms à la place de Claude.
+                    guard let category = state.category, let channelID = category.channelID else { log("similar: aucune chaîne ouverte"); continue }
+                    // Sans nom : passe par Claude (sous test, seulement vers un faux serveur local).
+                    await state.loadSimilar(channelID: channelID, name: category.name, force: true,
+                                            names: argument.isEmpty ? nil : argument.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) })
+                    log("similar: \((state.similarChannels[channelID] ?? []).map { "\($0.name) (\($0.followers ?? 0), avatar=\($0.avatar?.hasPrefix("https://") == true))" }) erreur=\(state.similarErrors[channelID] ?? "aucune")")
+                case "discover":
+                    // discover <nom|nom|…> : chaînes à découvrir, avec ces noms à la place de Claude.
+                    await state.loadDiscover(force: true, names: argument.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) })
+                    log("discover: \(state.discoverChannels.map(\.name)) erreur=\(state.discoverError ?? "aucune")")
                 case "follow":
                     // follow <identifiant> <nom> : suit une chaîne (en mémoire seulement sous le pilote de test).
                     let fields = argument.split(separator: " ", maxSplits: 1).map(String.init)

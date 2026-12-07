@@ -208,7 +208,11 @@ enum Engine {
             },
             storyboard: storyboard(from: (root["formats"] as? [[String: Any]]) ?? []),
             streamURL: ((root["formats"] as? [[String: Any]]) ?? [])
-                .first { ($0["protocol"] as? String)?.hasPrefix("m3u8") == true && $0["manifest_url"] is String }?["manifest_url"] as? String
+                .first { ($0["protocol"] as? String)?.hasPrefix("m3u8") == true && $0["manifest_url"] is String }?["manifest_url"] as? String,
+            // La piste d'origine est celle que yt-dlp note le mieux ; à défaut, la langue déclarée de la vidéo.
+            originalLanguage: (((root["formats"] as? [[String: Any]]) ?? [])
+                .first { number($0["language_preference"]) == 10 && $0["language"] is String }?["language"] as? String)
+                ?? (root["language"] as? String)
         )
     }
 

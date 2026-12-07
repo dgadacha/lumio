@@ -529,6 +529,14 @@ final class AppState: ObservableObject {
     @Published var queueOpen = false
     let subscriptions = Subscriptions()
     let artwork = ArtworkLibrary()
+    /// Chaînes proches d'une chaîne, par identifiant de chaîne.
+    @Published var similarChannels: [String: [ChannelHit]] = [:]
+    @Published var similarLoading = Set<String>()
+    @Published var similarErrors: [String: String] = [:]
+    /// Chaînes à découvrir d'après les abonnements.
+    @Published var discoverChannels: [ChannelHit] = []
+    @Published var discoverBusy = false
+    @Published var discoverError: String?
     private let aiCacheFile = Paths.support.appendingPathComponent("suggestions.json")
     private var detailCache: [String: VideoDetail] = [:]
     private var detailTasks: [String: Task<VideoDetail, Error>] = [:]
