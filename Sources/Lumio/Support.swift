@@ -9,6 +9,8 @@ enum Theme {
     static let surface2 = Color(red: 0.15, green: 0.15, blue: 0.17)
     /// Couleur du logo (#FA3C20) : l'accent de l'app s'aligne dessus.
     static let accent = Color(red: 0.98, green: 0.235, blue: 0.125)
+    /// Passages sautés d'office (sponsor, intro…) sur la barre de lecture.
+    static let skip = Color(red: 0.22, green: 0.82, blue: 0.42)
     static let dim = Color.white.opacity(0.62)
     static let faint = Color.white.opacity(0.38)
 }

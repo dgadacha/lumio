@@ -50,6 +50,8 @@ struct SettingsView: View {
     @AppStorage("defaultHeight") private var defaultHeight = 1080
     @AppStorage("autoplayNext") private var autoplayNext = true
     @AppStorage("hoverPreview") private var hoverPreview = true
+    @AppStorage("skipSponsors") private var skipSponsors = true
+    @AppStorage("skipIntros") private var skipIntros = true
     @AppStorage(TVMode.key) private var tvMode = false
     @AppStorage(RemoteControl.enabledKey) private var remoteEnabled = false
     @State private var rowsText = ""
@@ -96,6 +98,17 @@ struct SettingsView: View {
             SettingRow(icon: "cursorarrow.rays", title: "Aperçu vidéo au survol des cartes",
                        detail: "Après un court survol, la vidéo joue quelques secondes dans la vignette, sans le son. Chaque aperçu demande le flux à YouTube : désactivez-le sur une connexion lente ou limitée.") {
                 Toggle("", isOn: $hoverPreview)
+            }
+        }
+        SettingsGroup("Passages sautés") {
+            SettingRow(icon: "forward.fill", title: "Sauter les sponsors",
+                       detail: "Les passages sponsorisés, l'autopromotion et les rappels d'abonnement des vidéos YouTube sont passés d'office, avec un bouton pour y revenir. Ils sont signalés par la communauté SponsorBlock, qui ne peut pas savoir quelle vidéo vous regardez.") {
+                Toggle("", isOn: $skipSponsors)
+            }
+            RowDivider()
+            SettingRow(icon: "film", title: "Sauter aussi les intros et génériques de fin",
+                       detail: "S'applique à la prochaine vidéo lancée.") {
+                Toggle("", isOn: $skipIntros).disabled(!skipSponsors)
             }
         }
         SettingsGroup("Depuis le canapé") {

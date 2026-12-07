@@ -55,6 +55,8 @@ input.vol{--acc:#fff}
 .tb:disabled{color:var(--faint)}
 .tb.main{width:68px;height:68px;background:#fff;color:#000}
 .tb.main:active{background:#ddd}
+.unskip{align-self:center;border:1px solid var(--line,rgba(255,255,255,.18));background:rgba(56,209,107,.14);color:inherit;border-radius:999px;padding:10px 18px;font:600 15px/1 inherit;font-family:inherit}
+.unskip[hidden]{display:none}
 .volume{display:flex;align-items:center;gap:10px;color:var(--dim)}
 .ghost{align-self:center;font-size:13px;font-weight:600;color:var(--dim);padding:8px 14px;border-radius:99px;background:var(--s2)}
 .ghost:active{background:var(--s3)}
@@ -145,6 +147,7 @@ nav button.sel{color:#fff}
           <button class="tb" data-c="seekby" data-v="10" aria-label="Avancer de 10 secondes"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M20 4v5h-5"/><path d="M19.4 9A8 8 0 1 0 20 13"/><text x="12" y="16" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text></svg></button>
           <button class="tb" id="next" data-c="next" aria-label="Vidéo suivante"><svg class="f" width="28" height="28" viewBox="0 0 24 24"><path d="M6 5v14l10-7zM17 5h2v14h-2z"/></svg></button>
         </div>
+        <button class="unskip" id="unskip" data-c="unskip" hidden></button>
         <div class="volume">
           <button data-c="mute" aria-label="Couper le son"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z" class="f" fill="currentColor"/><path id="volWave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
           <input type="range" class="vol" id="vol" min="0" max="100" value="100" aria-label="Volume">
@@ -313,6 +316,10 @@ nav button.sel{color:#fff}
       }
       $('playIcon').setAttribute('d', player.playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z');
       $('next').disabled = !player.hasNext;
+      $('unskip').hidden = !player.skipped && !player.skippable;
+      $('unskip').dataset.c = player.skipped ? 'unskip' : 'skipnow';
+      if (player.skipped) $('unskip').textContent = player.skipped + ' · Revenir';
+      else if (player.skippable) $('unskip').textContent = player.skippable;
       $('volWave').style.display = player.volume > 0 ? '' : 'none';
       if (Date.now() - volTouched > 1500) { $('vol').value = Math.round((player.volume || 0) * 100); fill($('vol')); }
       clock = { time: player.time || 0, at: Date.now(), playing: !!player.playing && !player.buffering, duration: player.duration || 0 };

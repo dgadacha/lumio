@@ -175,6 +175,18 @@ final class PlayerModel: ObservableObject {
     /// Ce qui suivrait maintenant : vrai pour une vidéo, faux pour un épisode du disque, nil s'il n'y a rien.
     /// Demandé au moment voulu, car la file d'attente peut changer pendant la lecture.
     var nextIsVideo: () -> Bool? = { nil }
+    /// Passages signalés (sponsor, intro…) de la vidéo en cours, sautés à la lecture.
+    @Published var segments: [SkipSegment] = []
+    /// Passage qui vient d'être sauté : tant qu'il est affiché, on peut y revenir.
+    @Published var skipped: SkipSegment?
+    /// Passage signalé en cours de lecture, parce que l'utilisateur a choisi de le voir : on propose de le passer.
+    @Published var skippable: SkipSegment?
+    /// Passages que l'utilisateur a choisi de voir : ils ne sont plus sautés.
+    private var keptSegments = Set<String>()
+    private var skipInFlight = false
+    private var lastSkip: (id: String, at: Date)?
+    /// Passages sautés d'une traite (un sponsor suivi d'une intro) : « Revenir » ramène au début du premier.
+    private var skipChain: (start: Double, end: Double, ids: [String])?
 
     struct Flash: Equatable {
         let id = UUID()
@@ -263,6 +275,14 @@ final class PlayerModel: ObservableObject {
         player.play()
         isPlaying = true
         pokeControls()
+        loadSegments()
+        DebugDriver.playerSponsors = { [weak self] in
+            guard let self else { return "lecteur fermé" }
+            let list = self.segments.map { "\($0.category) \(Int($0.start))–\(Int($0.end))" }.joined(separator: ", ")
+            return "temps=\(String(format: "%.1f", self.time)) proposé=\(self.skippable?.category ?? "-") passé=\(self.skipped?.category ?? "-") gardés=\(self.keptSegments.count) segments=[\(list)]"
+        }
+        DebugDriver.playerUnskip = { [weak self] in self?.unskip() }
+        DebugDriver.playerSkipNow = { [weak self] in self?.skipNow() }
         DebugDriver.playerToggleMini = { [weak self] in self?.toggleMini() }
         DebugDriver.playerTogglePlay = { [weak self] in self?.togglePlay() }
         DebugDriver.playerSelectSubtitle = { [weak self] index in
@@ -317,6 +337,81 @@ final class PlayerModel: ObservableObject {
         }
         let active = cues.last { $0.start <= seconds && seconds < $0.end }?.text ?? ""
         if active != caption { caption = active }
+        let inside = skipInFlight ? nil
+            : segments.first { keptSegments.contains($0.id) && seconds >= $0.start && seconds < $0.end - 1 }
+        if inside != skippable { skippable = inside }
+        if !skipInFlight, player.rate != 0,
+           let segment = segments.first(where: { !keptSegments.contains($0.id) && seconds >= $0.start && seconds < $0.end - 0.5 }) {
+            skip(segment)
+        }
+    }
+
+    /// Charge les passages à sauter : seulement pour une vidéo YouTube, jamais pour un fichier du disque.
+    private func loadSegments() {
+        guard Sponsors.enabled, media.localPath == nil, media.video.id.count == 11 else { return }
+        let videoID = media.video.id
+        Task { [weak self] in
+            let found = await Sponsors.shared.segments(for: videoID)
+            self?.segments = found
+        }
+    }
+
+    /// Saute un passage signalé. Ne passe pas par `seek(to:)` : l'enchaînement automatique doit survivre
+    /// au saut d'un générique de fin, et l'arrivée ne doit jamais retomber avant la fin du passage.
+    private func skip(_ segment: SkipSegment) {
+        // Deux sauts du même passage coup sur coup : le lecteur n'arrive pas à en sortir, on le laisse jouer.
+        if let last = lastSkip, last.id == segment.id, Date().timeIntervalSince(last.at) < 3 {
+            keptSegments.insert(segment.id)
+            return
+        }
+        lastSkip = (segment.id, Date())
+        let target = duration > 0 ? min(segment.end, max(duration - 0.2, 0)) : segment.end
+        skipInFlight = true
+        time = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
+                    toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)) { [weak self] _ in
+            Task { @MainActor in self?.skipInFlight = false }
+        }
+        // Un passage qui commence là où le saut précédent arrivait prolonge ce saut.
+        var shown = segment
+        if let chain = skipChain, let first = skipped, segment.start <= chain.end + 1 {
+            skipChain = (chain.start, target, chain.ids + [segment.id])
+            shown = first
+        } else {
+            skipChain = (segment.start, target, [segment.id])
+        }
+        skipped = shown
+        let chainEnd = target
+        DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in
+            if self?.skipped == shown, self?.skipChain?.end == chainEnd { self?.skipped = nil }
+        }
+    }
+
+    /// Passe le passage signalé en cours de lecture, et ceux qui le prolongent sans interruption.
+    func skipNow() {
+        guard let segment = skippable else { return }
+        var end = segment.end
+        for other in segments where other.start <= end + 1 && other.end > end && other.start >= segment.start { end = other.end }
+        let target = duration > 0 ? min(end, max(duration - 0.2, 0)) : end
+        skippable = nil
+        skipped = nil
+        skipChain = nil
+        skipInFlight = true
+        time = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
+                    toleranceBefore: .zero, toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)) { [weak self] _ in
+            Task { @MainActor in self?.skipInFlight = false }
+        }
+    }
+
+    /// Revient au début du passage qui vient d'être sauté, et le laisse jouer.
+    func unskip() {
+        guard let segment = skipped else { return }
+        let chain = skipChain ?? (segment.start, segment.end, [segment.id])
+        skipped = nil
+        skipChain = nil
+        keptSegments.formUnion(chain.ids)
+        seek(to: chain.start)
     }
 
     /// Renvoie vrai si la touche n'a pas été traitée.
@@ -332,6 +427,9 @@ final class PlayerModel: ObservableObject {
         case 124: seek(by: 10); show(flash: "goforward.10", "+10 s")
         case 126: nudgeVolume(by: 0.1)
         case 125: nudgeVolume(by: -0.1)
+        case 36, 76:
+            // Entrée revient au passage qui vient d'être sauté ; sinon la touche n'est pas pour le lecteur.
+            if skipped != nil { unskip() } else if skippable != nil { skipNow() } else { return true }
         case 53:
             // Échap ferme d'abord le panneau ouvert, puis le plein écran, puis le lecteur.
             if panel != nil { panel = nil }
@@ -351,6 +449,8 @@ final class PlayerModel: ObservableObject {
             case "l": seek(by: 10); show(flash: "goforward.10", "+10 s")
             case "f": toggleFullScreen()
             case "m": toggleMute()
+            case "r" where skipped != nil: unskip()
+            case "r" where skippable != nil: skipNow()
             default: return true
             }
         }
@@ -426,6 +526,9 @@ final class PlayerModel: ObservableObject {
         cancelNext() // un déplacement pendant le compte à rebours l'annule
         let target = max(0, min(seconds, max(duration - 0.2, 0)))
         time = target
+        // L'utilisateur se place lui-même dans un passage signalé : il veut le voir.
+        if let segment = segments.first(where: { target >= $0.start && target < $0.end }) { keptSegments.insert(segment.id) }
+        skipped = nil
         // En streaming, une tolérance large évite de recharger un segment pour un écart minime.
         let tolerance = media.isStream ? CMTime(seconds: 1, preferredTimescale: 600) : .zero
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: tolerance, toleranceAfter: tolerance)
@@ -864,6 +967,49 @@ struct PlayerView: View {
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
 
+                if let skipped = model.skipped, model.nextCountdown == nil, model.panel == nil, model.failed == nil {
+                    Button { model.unskip() } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "forward.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.skip)
+                            Text(skipped.label).font(.system(size: 13, weight: .medium))
+                            Text("Revenir").font(.system(size: 13, weight: .bold))
+                            Text("⏎").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(Color.black.opacity(0.72), in: Capsule())
+                        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Revenir au passage sauté (Entrée ou R)")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 28)
+                    .padding(.bottom, 96)
+                    .transition(.opacity)
+                }
+
+                if model.skipped == nil, let skippable = model.skippable, model.nextCountdown == nil, model.panel == nil, model.failed == nil {
+                    Button { model.skipNow() } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "forward.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.skip)
+                            Text(skippable.skipTitle).font(.system(size: 13, weight: .bold))
+                            Text("⏎").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(Color.black.opacity(0.72), in: Capsule())
+                        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Passer ce passage (Entrée ou R)")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 28)
+                    .padding(.bottom, 96)
+                    .transition(.opacity)
+                }
+
                 if let countdown = model.nextCountdown {
                     nextCard(countdown)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -1015,6 +1161,7 @@ struct PlayerView: View {
                 HStack(spacing: 12) {
                     Scrubber(value: model.time, total: model.duration,
                              marks: model.duration > 0 ? model.chapters.dropFirst().map { $0.start / model.duration } : [],
+                             ranges: model.duration > 0 ? model.segments.map { ($0.start / model.duration)...($0.end / model.duration) } : [],
                              onHover: { model.hover(fraction: $0) }) {
                         model.seek(to: $0); model.pokeControls()
                     }
@@ -1576,6 +1723,8 @@ struct Scrubber: View {
     var showsThumb = true
     /// Débuts de chapitres (0 à 1), marqués par une encoche dans le rail.
     var marks: [Double] = []
+    /// Passages qui seront sautés (0 à 1), teintés sur le rail.
+    var ranges: [ClosedRange<Double>] = []
     /// Appelé avec la position survolée (0 à 1), ou nul quand le pointeur quitte la barre.
     var onHover: ((Double?) -> Void)? = nil
     let onSeek: (Double) -> Void
@@ -1590,6 +1739,12 @@ struct Scrubber: View {
             ZStack(alignment: .leading) {
                 Rectangle().fill(Color.white.opacity(0.45)).frame(height: height)
                 Rectangle().fill(tint).frame(width: geo.size.width * fraction, height: height + 1)
+                ForEach(ranges, id: \.self) { range in
+                    let low = min(max(range.lowerBound, 0), 1), high = min(max(range.upperBound, 0), 1)
+                    Rectangle().fill(Theme.skip)
+                        .frame(width: max(geo.size.width * (high - low), 3), height: height + 2)
+                        .offset(x: geo.size.width * low)
+                }
                 ForEach(marks, id: \.self) { mark in
                     Rectangle().fill(Color.black).frame(width: 3, height: height + 5)
                         .overlay(Rectangle().fill(Color.white.opacity(0.9)).frame(width: 1))

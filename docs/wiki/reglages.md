@@ -9,7 +9,7 @@ rubrique à l'autre ; Lumio retient la dernière ouverte.
 
 | Rubrique | Ce qu'on y règle |
 |---|---|
-| **Lecture** | Lecture automatique de la suite, aperçu vidéo au survol des cartes, [mode TV](mode-tv.md), [télécommande](telecommande.md) |
+| **Lecture** | Lecture automatique de la suite, aperçu vidéo au survol des cartes, saut des sponsors, des intros et des génériques de fin, [mode TV](mode-tv.md), [télécommande](telecommande.md) |
 | **Accueil** | Suggestions par Claude (clé API, actualisation), rangées de l'accueil |
 | **Films et séries** | Dossiers analysés, affiches et résumés TMDB, descriptions rédigées par Claude |
 | **Téléchargements** | Dossier de destination, résolution proposée par défaut, moteur yt-dlp et sa mise à jour |

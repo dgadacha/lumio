@@ -260,6 +260,8 @@ final class RemoteControl: ObservableObject {
                 player["buffering"] = model.isBuffering
                 player["volume"] = Double(model.volume)
                 player["chapter"] = model.chapter(at: model.time)?.title ?? ""
+                player["skipped"] = model.skipped?.label ?? ""
+                player["skippable"] = model.skipped == nil ? (model.skippable?.skipTitle ?? "") : ""
             }
             result["player"] = player
         }
@@ -284,6 +286,10 @@ final class RemoteControl: ObservableObject {
             player?.volume = Float(number)
         case "mute":
             player?.toggleMute()
+        case "unskip":
+            player?.unskip()
+        case "skipnow":
+            player?.skipNow()
         case "next":
             if let media = state.playing, state.queue.videos.first != nil || media.upNext != nil || media.nextLocalPath != nil {
                 player?.playNextNow()

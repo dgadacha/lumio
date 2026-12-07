@@ -93,6 +93,13 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
 - **Vidéo suivante** : en fin de vidéo, la suivante de la liste d'où vous venez (résultats, catégorie,
   abonnements, « À regarder plus tard ») démarre après un compte à rebours annulable. Réglable.
   Si la file d'attente n'est pas vide, c'est elle qui passe d'abord.
+- **Sponsors passés d'office** : les passages sponsorisés, l'autopromotion, les rappels d'abonnement,
+  les intros et les génériques de fin signalés par la communauté sont sautés pendant la lecture, en
+  streaming comme hors ligne. Ils sont teintés en vert sur la barre de progression, et un bouton
+  « Revenir » (ou `Entrée`) ramène au passage si vous vouliez le voir ; pendant qu'il joue, le même
+  bouton propose de le passer. Lumio ne transmet que le début
+  d'une empreinte de l'identifiant de la vidéo : le service ne peut pas savoir laquelle vous regardez.
+  Réglable, intros et génériques à part.
 
 ### Lire ensuite : la file d'attente
 
@@ -289,6 +296,30 @@ version. Les téléchargements lancés pendant une mise à jour patientent quelq
 > se désactive dans **Réglages → Moteur de téléchargement**, où un bouton permet aussi de la
 > forcer.
 
+### Sous Linux (Ubuntu et Debian)
+
+Une version pour Linux, en GTK 4 avec le lecteur mpv, vit dans le dossier [`linux/`](linux/). Elle
+couvre pour l'instant le cœur de Lumio : accueil en rangées, recherche, fiche avec options de
+téléchargement, streaming, bibliothèque et file de téléchargements. Il faut Ubuntu 24.04 ou
+Debian 13, ou plus récent.
+
+```bash
+sudo apt install git dpkg-dev
+```
+
+```bash
+git clone https://github.com/dgadacha/lumio.git
+```
+
+```bash
+cd lumio/linux && ./build-deb.sh --install
+```
+
+Le script construit un paquet `.deb` et le confie à `apt`, qui installe ses dépendances (GTK 4,
+libadwaita, mpv, ffmpeg, Python). La page [Lumio sous Linux](https://dgadacha.github.io/lumio/wiki/linux/)
+du manuel détaille ce qui est installé, ce qui manque encore par rapport au Mac, et ce qui a été
+vérifié.
+
 ## Où sont les données
 
 | Quoi | Où |
@@ -331,6 +362,8 @@ pour les téléchargements.
 | `Navigation.swift` | Historique des pages, mémoire du défilement, routage des touches, parcours des cartes au clavier, messages avec annulation, squelettes de chargement |
 | `Palette.swift` | Palette de commandes |
 | `Preview.swift` | Aperçu vidéo au survol d'une carte |
+| `Sponsors.swift` | Passages à sauter dans une vidéo (sponsors, intros, génériques) |
+| `Titles.swift` | Titres d'origine des vidéos, à la place des traductions de YouTube |
 | `Settings.swift` | Réglages |
 | `Debug.swift` | Pilote de test, inactif sans la variable `LUMIO_DEBUG` ; sait mesurer la cadence d'image réellement affichée. Avec `LUMIO_DEMO_DIR`, il part d'un dossier de données vide, pour les captures d'écran |
 
@@ -377,5 +410,7 @@ sans les inclure, restent soumis à leurs propres licences.
 - Affiches, images de fond et résumés d'épisodes : [TMDB](https://www.themoviedb.org).
   This product uses the TMDB API but is not endorsed or certified by TMDB.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) et [FFmpeg](https://ffmpeg.org) font le gros du travail.
+- Passages à sauter : données de [SponsorBlock](https://sponsor.ajay.app), sous licence
+  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 - Les captures d'écran montrent des films et vidéos de [Blender Studio](https://studio.blender.org),
   dont *CHARGE*, © Blender Foundation, diffusé sous licence Creative Commons Attribution.

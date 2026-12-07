@@ -14,6 +14,9 @@ enum DebugDriver {
     /// Place la lecture à quelques secondes de la fin, pour tester l'enchaînement des épisodes.
     static var playerSeekNearEnd: () -> Void = {}
     static var playerSeekTo: (Double) -> Void = { _ in }
+    static var playerSponsors: () -> String = { "aucun lecteur" }
+    static var playerUnskip: () -> Void = {}
+    static var playerSkipNow: () -> Void = {}
     static var playerToggleMini: () -> Void = {}
     static var playerTogglePlay: () -> Void = {}
     static var playerSelectSubtitle: (Int) -> Void = { _ in }
@@ -302,6 +305,11 @@ enum DebugDriver {
                     }
                 case "seekto":
                     playerSeekTo(Double(argument) ?? 0)
+                case "sponsors":
+                    // sponsors [revenir] : passages signalés de la vidéo en cours ; « revenir » annule le dernier saut.
+                    if argument == "revenir" { playerUnskip(); try? await Task.sleep(nanoseconds: 800_000_000) }
+                    if argument == "passer" { playerSkipNow(); try? await Task.sleep(nanoseconds: 2_500_000_000) }
+                    log("sponsors \(argument): \(playerSponsors())")
                 case "seekend":
                     playerSeekNearEnd()
                 case "player":
