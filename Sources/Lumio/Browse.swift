@@ -577,10 +577,32 @@ struct HeroView: View {
     let video: VideoSummary
     @EnvironmentObject var state: AppState
     @EnvironmentObject var library: Library
+    @ObservedObject private var preview = HoverPreview.shared
+    @AppStorage("heroPreview") private var trailerEnabled = true
+    @State private var key = UUID()
+    /// Le bandeau est encore assez haut dans la page pour être regardé.
+    @State private var onScreen = true
+    /// La bande-annonce ne joue qu'une fois par vidéo : elle ne tourne pas en boucle.
+    @State private var played: String?
+
+    private var trailerShown: Bool { preview.activeKey == key && preview.playing }
+
+    /// Rien ne doit se trouver par-dessus l'accueil, et la fenêtre doit être visible.
+    private var canPlay: Bool {
+        trailerEnabled && onScreen && state.playing == nil && state.detail == nil
+            && !state.paletteOpen && !state.remotePanelOpen && !state.editingHome && state.engine.path != nil
+    }
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             RemoteImage(urls: video.heroImages)
+            // Bande-annonce : après un instant, la vidéo joue en muet derrière le titre.
+            if preview.activeKey == key, let player = preview.player {
+                PreviewSurface(player: player)
+                    .opacity(trailerShown ? 1 : 0)
+                    .animation(.easeOut(duration: 0.8), value: trailerShown)
+                    .allowsHitTesting(false)
+            }
             LinearGradient(colors: [.black.opacity(0.88), .black.opacity(0.35), .clear], startPoint: .leading, endPoint: .trailing)
             LinearGradient(colors: [.clear, Theme.bg.opacity(0.6), Theme.bg], startPoint: .center, endPoint: .bottom)
 
@@ -621,6 +643,19 @@ struct HeroView: View {
         }
         .frame(height: 540)
         .clipped()
+        .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY > 260 } action: { onScreen = $0 }
+        .task(id: "\(video.id)|\(canPlay)") {
+            guard canPlay else {
+                preview.stop(key: key)
+                return
+            }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled, canPlay, played != video.id, preview.activeKey == nil,
+                  FocusNav.mainWindow?.occlusionState.contains(.visible) != false else { return }
+            played = video.id
+            preview.start(key: key, video: video, state: state, hero: true)
+        }
+        .onDisappear { preview.stop(key: key) }
     }
 }
 

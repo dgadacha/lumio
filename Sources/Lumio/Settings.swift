@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("defaultHeight") private var defaultHeight = 1080
     @AppStorage("autoplayNext") private var autoplayNext = true
     @AppStorage("hoverPreview") private var hoverPreview = true
+    @AppStorage("heroPreview") private var heroPreview = true
     @AppStorage(TVMode.key) private var tvMode = false
     @AppStorage(RemoteControl.enabledKey) private var remoteEnabled = false
     @State private var rowsText = ""
@@ -93,6 +94,15 @@ struct SettingsView: View {
                     Button(remoteEnabled ? "Afficher le QR code" : "Configurer") { state.remotePanelOpen = true }
                         .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.14), text: .white))
                 }
+                Divider().overlay(Color.white.opacity(0.1))
+                Toggle(isOn: $heroPreview) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Bande-annonce à la une").font(.system(size: 13.5, weight: .semibold))
+                        Text("Sur l'accueil, la vidéo à la une joue une minute en muet derrière son titre, deux secondes après l'affichage. Elle demande le flux à YouTube à chaque ouverture de l'accueil.")
+                            .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    }
+                }
+                .toggleStyle(.switch)
                 Divider().overlay(Color.white.opacity(0.1))
                 Toggle(isOn: $hoverPreview) {
                     VStack(alignment: .leading, spacing: 3) {

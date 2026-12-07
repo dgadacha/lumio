@@ -100,6 +100,10 @@ Chaque action s'accompagne d'un bref retour visuel au centre de l'image.
   commandes du lecteur, sous-titres) grandit d'un même facteur, calculé d'après la taille de
   l'écran, et la fenêtre passe en plein écran. Il s'active par le bouton « Mode TV » du menu latéral,
   `⌃⌘T`, la palette ou les Réglages ; les flèches, Entrée et Échap suffisent ensuite pour tout parcourir.
+- **Bande-annonce à la une** : sur l'accueil, la vidéo « À la une » se met à jouer en muet derrière
+  son titre deux secondes après l'affichage, pendant une minute, puis l'image fixe revient. Elle
+  s'arrête dès qu'on fait défiler la page, qu'une fiche s'ouvre ou qu'une lecture démarre, et ne
+  tourne pas en boucle. Elle se coupe dans les Réglages.
 - **Télécommande sur le téléphone** : Lumio affiche un QR code (bouton « Télécommande » du menu
   latéral, palette ou Réglages) ; le téléphone le scanne et ouvre une page qui pilote l'app, sans
   rien installer. Lecture et pause, avance, volume, vidéo suivante, croix directionnelle, pages,
