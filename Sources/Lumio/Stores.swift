@@ -437,6 +437,9 @@ final class AppState: ObservableObject {
     @Published var searching = false
     @Published var searchError: String?
     @Published var searchedQuery = ""
+    /// Ce que Claude a compris de la dernière recherche en langage naturel ; nul pour une recherche classique.
+    @Published var smartSearch: SmartQuery?
+    @Published var smartNote: String?
 
     @Published var detail: VideoSummary?
     @Published var playing: PlayableMedia? {
@@ -533,6 +536,9 @@ final class AppState: ObservableObject {
     @Published var similarChannels: [String: [ChannelHit]] = [:]
     @Published var similarLoading = Set<String>()
     @Published var similarErrors: [String: String] = [:]
+    /// Catégorie d'abonnements affichée : vide pour toutes, « none » pour les chaînes hors catégorie, sinon son identifiant.
+    @Published var subscriptionGroup = ""
+    @Published var organizing = false
     /// Chaînes à découvrir d'après les abonnements.
     @Published var discoverChannels: [ChannelHit] = []
     @Published var discoverBusy = false
@@ -1114,6 +1120,75 @@ final class AppState: ObservableObject {
         UserDefaults.standard.stringArray(forKey: "recentSearches") ?? []
     }
 
+    /// Recherche écrite en langage courant : Claude en tire des mots-clés et des filtres (durée, date),
+    /// puis la recherche part comme d'habitude. Toujours à la demande : chaque appel est facturé.
+    func runSmartSearch() {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        guard !text.hasPrefix("http"), aiEnabled, APIKeyStore.hasKey else {
+            runSearch()
+            if !text.hasPrefix("http") { smartNote = "Activez les suggestions par Claude dans Réglages → Accueil pour les recherches en langage naturel." }
+            return
+        }
+        tab = .search
+        searching = true
+        searchError = nil
+        searchedQuery = text
+        smartSearch = nil
+        smartNote = nil
+        searchToken += 1
+        let token = searchToken
+        FocusNav.mainWindow?.makeFirstResponder(nil)
+        Task {
+            var understood: SmartQuery?
+            do {
+                understood = try await ClaudeClient.understandSearch(text)
+            } catch {
+                guard token == searchToken else { return }
+                smartNote = "Claude n'a pas pu interpréter la demande (\(error.localizedDescription)). Voici la recherche classique."
+            }
+            guard token == searchToken else { return }
+            smartSearch = understood
+            // Ce sont les mots-clés qui rejoignent les recherches récentes, pas la phrase.
+            if let keywords = understood?.query, ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil {
+                var recent = recentSearches.filter { $0.caseInsensitiveCompare(keywords) != .orderedSame }
+                recent.insert(keywords, at: 0)
+                UserDefaults.standard.set(Array(recent.prefix(8)), forKey: "recentSearches")
+            }
+            do {
+                if let understood {
+                    // La coupe sur la durée éclaircit la liste : on en demande davantage.
+                    var found = try await Engine.list(understood.target, limit: 60).videos
+                    if let extra = understood.extraTarget, let more = try? await Engine.list(extra, limit: 40).videos {
+                        // Les deux listes s'entrelacent, pour garder les plus pertinentes de chacune en tête.
+                        var seen = Set<String>(), mixed: [VideoSummary] = []
+                        for index in 0..<max(found.count, more.count) {
+                            for list in [found, more] where index < list.count && seen.insert(list[index].id).inserted { mixed.append(list[index]) }
+                        }
+                        found = mixed
+                    }
+                    guard token == searchToken else { return }
+                    let kept = found.filter(understood.accepts)
+                    if kept.isEmpty, !found.isEmpty {
+                        results = Array(found.prefix(40))
+                        smartNote = "Aucune vidéo ne respecte exactement la durée demandée : voici les plus proches."
+                    } else {
+                        results = Array(kept.prefix(40))
+                    }
+                } else {
+                    let found = try await Engine.search(text, limit: 40)
+                    guard token == searchToken else { return }
+                    results = found
+                }
+            } catch {
+                guard token == searchToken else { return }
+                results = []
+                searchError = error.localizedDescription
+            }
+            searching = false
+        }
+    }
+
     func runSearch() {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
@@ -1121,6 +1196,8 @@ final class AppState: ObservableObject {
         searching = true
         searchError = nil
         searchedQuery = text
+        smartSearch = nil
+        smartNote = nil
         searchToken += 1
         let token = searchToken
         // Lancée, la recherche rend le clavier : les flèches parcourent alors les résultats.

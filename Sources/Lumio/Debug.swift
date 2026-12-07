@@ -16,6 +16,7 @@ enum DebugDriver {
     static var playerSeekTo: (Double) -> Void = { _ in }
     static var playerSponsors: () -> String = { "aucun lecteur" }
     static var playerUnskip: () -> Void = {}
+    static var playerAsk: (String?) -> String = { _ in "aucun lecteur" }
     static var playerSkipNow: () -> Void = {}
     static var playerToggleMini: () -> Void = {}
     static var playerTogglePlay: () -> Void = {}
@@ -191,6 +192,21 @@ enum DebugDriver {
                 case "datacheck":
                     // Ce que l'app a relu des fichiers de données réels, à comparer à leur contenu brut.
                     log("datacheck: bibliothèque=\(state.library.items.count) historique=\(state.history.entries.count) positions=\(state.local.positions.count) fiches=\(state.local.info.count) séries=\(state.local.catalog.series.count) accueil=\(state.rows.count) suggestions=\(state.aiRows.count) plus-tard=\(state.watchLater.videos.count) abonnements=\(state.subscriptions.channels.count)")
+                case "groups":
+                    // groups [organize | add <nom> | move <identifiant de chaîne> <nom> | show <nom>] : catégories d'abonnements
+                    // (en mémoire seulement sous le pilote de test ; « organize » passe par le faux serveur local).
+                    let fields = argument.split(separator: " ", maxSplits: 1).map(String.init)
+                    switch fields.first {
+                    case "organize": await state.organizeSubscriptions()
+                    case "add": if fields.count == 2 { state.subscriptions.addGroup(named: fields[1]) }
+                    case "move":
+                        let rest = (fields.count == 2 ? fields[1] : "").split(separator: " ", maxSplits: 1).map(String.init)
+                        if rest.count == 2, let id = state.subscriptions.addGroup(named: rest[1]) { state.subscriptions.move(channel: rest[0], to: id) }
+                    case "show":
+                        state.subscriptionGroup = state.subscriptions.groups.first { fields.count == 2 && $0.name == fields[1] }?.id.uuidString ?? ""
+                    default: break
+                    }
+                    log("groups: \(state.subscriptions.groups.map { group in "\(group.name)=\(state.subscriptions.channels(in: group).map(\.name))" }) hors catégorie=\(state.subscriptions.ungrouped.map(\.name)) message=\(state.toast?.message ?? "-")")
                 case "similar":
                     // similar <nom|nom|…> : chaînes similaires de la chaîne ouverte, avec ces noms à la place de Claude.
                     guard let category = state.category, let channelID = category.channelID else { log("similar: aucune chaîne ouverte"); continue }
@@ -316,6 +332,20 @@ enum DebugDriver {
                     }
                 case "seekto":
                     playerSeekTo(Double(argument) ?? 0)
+                case "ask":
+                    // ask [question] : pose la question à la vidéo en cours (sous test, vers un faux serveur local) ;
+                    // sans question, rend seulement l'état du panneau.
+                    if !argument.isEmpty {
+                        _ = playerAsk(argument)
+                        for _ in 0..<60 { try? await Task.sleep(nanoseconds: 500_000_000); if !playerAsk(nil).hasPrefix("occupé=true") { break } }
+                    }
+                    log("ask: \(playerAsk(nil))")
+                case "smartsearch":
+                    state.query = argument
+                    state.runSmartSearch()
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                    while state.searching { try? await Task.sleep(nanoseconds: 200_000_000) }
+                    log("smartsearch: compris=\(state.smartSearch?.summary ?? "-") résultats=\(state.results.count) durées=\(state.results.prefix(8).map { Int(($0.duration ?? 0) / 60) }) note=\(state.smartNote ?? "-") erreur=\(state.searchError ?? "aucune")")
                 case "sponsors":
                     // sponsors [revenir] : passages signalés de la vidéo en cours ; « revenir » annule le dernier saut.
                     if argument == "revenir" { playerUnskip(); try? await Task.sleep(nanoseconds: 800_000_000) }

@@ -16,8 +16,33 @@ struct SubscriptionsView: View {
         return count == 1 ? "1 chaîne suivie" : "\(count) chaînes suivies"
     }
 
+    @State private var naming: NamingTarget?
+    @State private var nameDraft = ""
+
+    /// Ce que le champ de nom est en train de créer ou de renommer.
+    private enum NamingTarget: Equatable {
+        case new(channelID: String?)
+        case rename(UUID)
+    }
+
+    /// Chaînes de la catégorie affichée (toutes, sans filtre).
+    private var shownChannels: [FollowedChannel] {
+        switch state.subscriptionGroup {
+        case "": return subscriptions.channels
+        case "none": return subscriptions.ungrouped
+        default:
+            guard let group = subscriptions.groups.first(where: { $0.id.uuidString == state.subscriptionGroup }) else { return subscriptions.channels }
+            return subscriptions.channels(in: group)
+        }
+    }
+
     private var videos: [VideoSummary] {
-        unseenOnly ? subscriptions.feed.filter { !history.watched.contains($0.id) } : subscriptions.feed
+        var list = subscriptions.feed
+        if !state.subscriptionGroup.isEmpty {
+            let ids = Set(shownChannels.map(\.id))
+            list = list.filter { ids.contains($0.channelID ?? "") }
+        }
+        return unseenOnly ? list.filter { !history.watched.contains($0.id) } : list
     }
 
     /// Le fil découpé par ancienneté. Sans date connue, une seule tranche sans titre.
@@ -48,8 +73,9 @@ struct SubscriptionsView: View {
                     state.tab = .categories
                 }
             } else {
+                groupBar
                 channelStrip
-                discover
+                if state.subscriptionGroup.isEmpty { discover }
                 toolbar
                 if subscriptions.feed.isEmpty {
                     if subscriptions.loading {
@@ -95,8 +121,11 @@ struct SubscriptionsView: View {
     private var channelStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 18) {
-                ForEach(subscriptions.channels) { channel in
-                    ChannelChip(channel: channel)
+                ForEach(shownChannels) { channel in
+                    ChannelChip(channel: channel) {
+                        nameDraft = ""
+                        naming = .new(channelID: channel.id)
+                    }
                 }
             }
             .padding(.vertical, 6)
@@ -127,6 +156,72 @@ struct SubscriptionsView: View {
                 }
             }
             .padding(.vertical, 8)
+        }
+    }
+
+    /// Catégories d'abonnements : un filtre par catégorie, leur gestion au clic droit, et le rangement par Claude.
+    private var groupBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                if !subscriptions.groups.isEmpty {
+                    Chip(label: "Toutes", detail: "\(subscriptions.channels.count)", selected: state.subscriptionGroup.isEmpty) {
+                        state.subscriptionGroup = ""
+                    }
+                    ForEach(subscriptions.groups) { group in
+                        Chip(label: group.name, detail: "\(subscriptions.channels(in: group).count)",
+                             selected: state.subscriptionGroup == group.id.uuidString) {
+                            state.subscriptionGroup = group.id.uuidString
+                        }
+                        .contextMenu {
+                            Button("Renommer…") { nameDraft = group.name; naming = .rename(group.id) }
+                            Button("Déplacer vers la gauche") { subscriptions.moveGroup(group.id, by: -1) }
+                            Button("Déplacer vers la droite") { subscriptions.moveGroup(group.id, by: 1) }
+                            Divider()
+                            Button("Supprimer la catégorie") {
+                                let before = subscriptions.groups
+                                subscriptions.deleteGroup(group.id)
+                                if state.subscriptionGroup == group.id.uuidString { state.subscriptionGroup = "" }
+                                state.show(toast: "Catégorie « \(group.name) » supprimée") { subscriptions.setGroups(before) }
+                            }
+                        }
+                    }
+                    if !subscriptions.ungrouped.isEmpty {
+                        Chip(label: "Sans catégorie", detail: "\(subscriptions.ungrouped.count)", selected: state.subscriptionGroup == "none") {
+                            state.subscriptionGroup = "none"
+                        }
+                    }
+                }
+                Chip(label: subscriptions.groups.isEmpty ? "Créer une catégorie" : "+", selected: false) {
+                    nameDraft = ""
+                    naming = .new(channelID: nil)
+                }
+                .help("Nouvelle catégorie d'abonnements")
+                if state.aiEnabled {
+                    IdeaButton(title: state.organizing ? "Rangement…" : "Ranger avec Claude", busy: state.organizing) {
+                        Task { await state.organizeSubscriptions() }
+                    }
+                    .help(subscriptions.groups.isEmpty || subscriptions.ungrouped.isEmpty
+                          ? "Claude répartit toutes vos chaînes en catégories"
+                          : "Claude range les chaînes sans catégorie, sans toucher aux autres")
+                }
+            }
+            .padding(.vertical, 4)
+            .padding(.horizontal, 4)
+        }
+        .padding(.horizontal, -4)
+        .alert(naming.map { if case .rename = $0 { return "Renommer la catégorie" } else { return "Nouvelle catégorie" } } ?? "",
+               isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+            TextField("Nom de la catégorie", text: $nameDraft)
+            Button("Annuler", role: .cancel) { naming = nil }
+            Button("OK") {
+                switch naming {
+                case .rename(let id): subscriptions.renameGroup(id, to: nameDraft)
+                case .new(let channelID):
+                    if let id = subscriptions.addGroup(named: nameDraft), let channelID { subscriptions.move(channel: channelID, to: id) }
+                case nil: break
+                }
+                naming = nil
+            }
         }
     }
 
@@ -171,7 +266,10 @@ struct SubscriptionsView: View {
 /// Pastille d'une chaîne suivie : avatar, nom, et le désabonnement au clic droit.
 private struct ChannelChip: View {
     let channel: FollowedChannel
+    /// Demande un nom pour une nouvelle catégorie où ranger cette chaîne.
+    var newGroup: () -> Void = {}
     @EnvironmentObject var state: AppState
+    @EnvironmentObject var subscriptions: Subscriptions
     @State private var hover = false
 
     var body: some View {
@@ -194,6 +292,18 @@ private struct ChannelChip: View {
         .help("Voir la chaîne \(channel.name)")
         .contextMenu {
             Button("Voir la chaîne") { state.openChannel(id: channel.id, name: channel.name) }
+            let current = subscriptions.group(of: channel.id)
+            Menu("Ranger dans") {
+                ForEach(subscriptions.groups) { group in
+                    Button(group.id == current?.id ? "✓ \(group.name)" : group.name) { subscriptions.move(channel: channel.id, to: group.id) }
+                }
+                if !subscriptions.groups.isEmpty { Divider() }
+                Button("Nouvelle catégorie…") { newGroup() }
+            }
+            if let current {
+                Button("Retirer de « \(current.name) »") { subscriptions.move(channel: channel.id, to: nil) }
+            }
+            Divider()
             Button("Se désabonner de \(channel.name)") { state.toggleFollow(id: channel.id, name: channel.name) }
         }
     }

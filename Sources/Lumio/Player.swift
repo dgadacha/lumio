@@ -120,7 +120,7 @@ struct PlayableMedia: Identifiable, Hashable {
 }
 
 /// Panneaux qui s'ouvrent au-dessus des commandes du lecteur.
-enum PlayerPanel: Hashable { case tracks, episodes, speed, quality }
+enum PlayerPanel: Hashable { case tracks, episodes, speed, quality, ask }
 
 /// Piste audio d'un fichier (version originale, version française…).
 struct AudioChoice: Identifiable, Hashable {
@@ -178,6 +178,131 @@ final class PlayerModel: ObservableObject {
     /// Ce qui suivrait maintenant : vrai pour une vidéo, faux pour un épisode du disque, nil s'il n'y a rien.
     /// Demandé au moment voulu, car la file d'attente peut changer pendant la lecture.
     var nextIsVideo: () -> Bool? = { nil }
+    /// Question posée à la vidéo, et la réponse de Claude.
+    @Published var askText = ""
+    @Published var askBusy = false
+    @Published var askAnswer: VideoAnswer?
+    @Published var askError: String?
+    @Published var askSelection = 0
+    private var askedText = ""
+    private var transcript: (text: String, truncated: Bool)?
+    private var askTask: Task<Void, Never>?
+
+    /// Sous-titres dont on tire la transcription : ceux de la langue d'origine, jamais une traduction automatique.
+    var askSource: PlayerSubtitle? {
+        let tracks = media.subtitles
+        let original = media.originalLanguage?.split(separator: "-").first.map { $0.lowercased() }
+        let manual = tracks.filter { !$0.label.contains("automatique") }
+        if let original, let match = manual.first(where: { $0.code.lowercased().hasPrefix(original) }) { return match }
+        if let original, let match = tracks.first(where: { $0.code.hasSuffix("-orig") && $0.code.lowercased().hasPrefix(original) }) { return match }
+        return tracks.first { $0.code.hasSuffix("-orig") } ?? manual.first
+    }
+
+    /// Questions que Claude propose d'après la vidéo, demandées à l'ouverture du panneau.
+    @Published var askIdeas: [String] = []
+    @Published var askIdeasLoading = false
+    /// Exemple affiché dans le champ vide : une question de plus sur cette vidéo, quand Claude en a proposé.
+    @Published var askPlaceholder = "Posez une question sur cette vidéo"
+    private var askIdeasAsked = false
+    private var ideasTask: Task<Void, Never>?
+
+    /// Vrai tant que le panneau propose des questions plutôt qu'une réponse.
+    var askSuggesting: Bool {
+        askAnswer == nil && askError == nil && !askBusy && askText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Demande à Claude quelques questions propres à cette vidéo, une seule fois par lecture.
+    func loadAskIdeas() {
+        guard !askIdeasAsked, let source = askSource else { return }
+        askIdeasAsked = true
+        askIdeasLoading = true
+        let title = media.video.title
+        ideasTask = Task { [weak self] in
+            let script = try? await self?.loadTranscript(from: source)
+            var ideas: [String] = []
+            if let script, !Task.isCancelled {
+                ideas = (try? await ClaudeClient.videoQuestions(title: title, transcript: Transcript.sample(script.text))) ?? []
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.askIdeas = Array(ideas.prefix(4))
+            if ideas.count > 4 { self.askPlaceholder = ideas[4] }
+            self.askIdeasLoading = false
+            self.askSelection = 0
+        }
+    }
+
+    func ask(suggestion index: Int) {
+        guard askIdeas.indices.contains(index) else { return }
+        askText = askIdeas[index]
+        submitAsk()
+    }
+
+    /// Transcription de la vidéo, lue une fois puis gardée.
+    private func loadTranscript(from source: PlayerSubtitle) async throws -> (text: String, truncated: Bool) {
+        if let transcript { return transcript }
+        let raw: String
+        if source.url.isFileURL {
+            raw = (try? String(contentsOf: source.url, encoding: .utf8)) ?? ""
+        } else {
+            let (data, response) = try await URLSession.shared.data(from: source.url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            raw = String(decoding: data, as: UTF8.self)
+        }
+        let built = Transcript.build(vtt: raw)
+        guard !built.text.isEmpty else { throw URLError(.cannotParseResponse) }
+        transcript = built
+        return built
+    }
+
+    /// Entrée dans le panneau : pose la question si elle est nouvelle, sinon va au passage choisi.
+    func askActivate() {
+        if askSuggesting { if !askIdeas.isEmpty { ask(suggestion: askSelection) }; return }
+        let text = askText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty, text != askedText || askAnswer == nil { submitAsk() } else { askJump() }
+    }
+
+    func askMove(_ step: Int) {
+        let count = askSuggesting ? askIdeas.count : (askAnswer?.moments.count ?? 0)
+        guard count > 0 else { return }
+        askSelection = min(max(askSelection + step, 0), count - 1)
+    }
+
+    func askJump() {
+        guard let moments = askAnswer?.moments, moments.indices.contains(askSelection) else { return }
+        seek(to: moments[askSelection].seconds)
+        if player.rate == 0 { player.playImmediately(atRate: rate) }
+    }
+
+    func submitAsk() {
+        let question = askText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty, !askBusy else { return }
+        guard let source = askSource else { askError = "Cette vidéo n'a pas de sous-titres dans sa langue d'origine : impossible de la lire."; return }
+        askedText = question
+        askBusy = true
+        askError = nil
+        askAnswer = nil
+        askSelection = 0
+        let title = media.video.title, total = duration
+        askTask?.cancel()
+        askTask = Task { [weak self] in
+            do {
+                let script = try await self?.loadTranscript(from: source)
+                guard let script, !Task.isCancelled else { return }
+                let answer = try await ClaudeClient.askVideo(title: title, transcript: script.text, question: question, duration: total)
+                guard let self, !Task.isCancelled else { return }
+                self.askAnswer = script.truncated
+                    ? VideoAnswer(text: answer.text + " (Vidéo très longue : seul le début a été lu.)", moments: answer.moments)
+                    : answer
+                self.askBusy = false
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                self.askBusy = false
+                self.askError = error is URLError ? "Les sous-titres n'ont pas pu être chargés : YouTube limite leur débit. Réessayez dans un instant."
+                                                  : error.localizedDescription
+            }
+        }
+    }
+
     /// Passages signalés (sponsor, intro…) de la vidéo en cours, sautés à la lecture.
     @Published var segments: [SkipSegment] = []
     /// Passage qui vient d'être sauté : tant qu'il est affiché, on peut y revenir.
@@ -291,6 +416,12 @@ final class PlayerModel: ObservableObject {
             return "temps=\(String(format: "%.1f", self.time)) proposé=\(self.skippable?.category ?? "-") passé=\(self.skipped?.category ?? "-") gardés=\(self.keptSegments.count) segments=[\(list)]"
         }
         DebugDriver.playerUnskip = { [weak self] in self?.unskip() }
+        DebugDriver.playerAsk = { [weak self] question in
+            guard let self else { return "lecteur fermé" }
+            if let question { self.panel = .ask; self.askText = question; self.submitAsk() }
+            let moments = (self.askAnswer?.moments ?? []).map { "\(Int($0.seconds)) s \($0.label)" }.joined(separator: " | ")
+            return "occupé=\(self.askBusy) lecture=\(self.player.rate != 0) temps=\(Int(self.time)) saisie=«\(self.askText)» source=\(self.askSource?.code ?? "-") transcription=\(self.transcript?.text.count ?? 0)c réponse=«\(self.askAnswer?.text ?? "-")» passages=[\(moments)] choix=\(self.askSelection) idées=\(self.askIdeas) exemple=«\(self.askPlaceholder)» erreur=\(self.askError ?? "aucune")"
+        }
         DebugDriver.playerSkipNow = { [weak self] in self?.skipNow() }
         DebugDriver.playerToggleMini = { [weak self] in self?.toggleMini() }
         DebugDriver.playerTogglePlay = { [weak self] in self?.togglePlay() }
@@ -304,7 +435,7 @@ final class PlayerModel: ObservableObject {
             return "fenêtres visibles=\(NSApp.windows.filter(\.isVisible).count) disponible=\(self.miniAvailable) réduit=\(self.isMini) lecture=\(self.player.rate != 0) temps=\(Int(self.time))s sous-titre=\(self.caption.count)c"
         }
         DebugDriver.playerSetPanel = { [weak self] name in
-            let panels: [String: PlayerPanel] = ["tracks": .tracks, "episodes": .episodes, "speed": .speed, "quality": .quality]
+            let panels: [String: PlayerPanel] = ["tracks": .tracks, "episodes": .episodes, "speed": .speed, "quality": .quality, "ask": .ask]
             self?.panel = panels[name]
             self?.pokeControls()
         }
@@ -778,6 +909,8 @@ final class PlayerModel: ObservableObject {
     func shutdown() -> Double {
         hideWork?.cancel()
         subtitleTask?.cancel()
+        askTask?.cancel()
+        ideasTask?.cancel()
         countdownTask?.cancel()
         previewTask?.cancel()
         miniPanel?.close()
@@ -1234,6 +1367,9 @@ struct PlayerView: View {
                                         help: "Audio et sous-titres")
                         }
                         panelButton(.speed, "speedometer", help: "Vitesse")
+                        if state.aiEnabled, model.askSource != nil {
+                            panelButton(.ask, "sparkles", help: "Poser une question à la vidéo")
+                        }
                         if model.miniAvailable {
                             playerButton("pip.enter", size: 21) { model.toggleMini() }
                                 .help("Lecteur réduit")
@@ -1296,6 +1432,7 @@ struct PlayerView: View {
             case .episodes: if let series = currentSeries { EpisodesPanel(series: series, currentPath: media.localPath ?? "") }
             case .speed: speedPanel
             case .quality: qualityPanel
+            case .ask: AskPanel(model: model)
             }
         }
         .background(Color(white: 0.14).opacity(0.97))

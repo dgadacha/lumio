@@ -310,6 +310,13 @@ struct TopBar: View {
                     .focused($searchFocused)
                     .onSubmit { state.runSearch() }
                     .onChange(of: state.searchFocusRequest) { searchFocused = true }
+                if state.aiEnabled, !state.query.isEmpty, !state.query.hasPrefix("http") {
+                    Button { state.runSmartSearch() } label: {
+                        Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Demander à Claude : écrivez ce que vous cherchez en langage courant")
+                }
                 if !state.query.isEmpty {
                     Button { state.query = "" } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.faint)

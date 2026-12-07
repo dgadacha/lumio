@@ -130,7 +130,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var home: some View {
         SettingsGroup("Suggestions par Claude",
-                      footer: "Désactivé par défaut. Une fois activé, les titres et chaînes de votre bibliothèque et de votre historique de lecture, votre avancement, vos recherches récentes et, pour les chaînes à découvrir, les noms des chaînes que vous suivez et les titres de leurs vidéos récentes sont envoyés à l'API d'Anthropic (modèle \(ClaudeClient.model)), facturée sur votre clé. Lumio ne rappelle l'API que si votre historique change, au plus une fois par heure. Clé à créer sur console.anthropic.com.") {
+                      footer: "Désactivé par défaut. Une fois activé, les titres et chaînes de votre bibliothèque et de votre historique de lecture, votre avancement, vos recherches récentes et, pour les chaînes à découvrir et le rangement des abonnements, les noms des chaînes que vous suivez et les titres de leurs vidéos récentes sont envoyés, ainsi que, quand vous les utilisez, la phrase d'une recherche confiée à Claude et les sous-titres d'une vidéo dont vous ouvrez le panneau « Demander à la vidéo ». Tout cela est envoyé à l'API d'Anthropic (modèle \(ClaudeClient.model)), facturée sur votre clé. Lumio ne rappelle l'API que si votre historique change, au plus une fois par heure. Clé à créer sur console.anthropic.com.") {
             SettingRow(icon: "sparkles", title: "Rangées « Pour vous » sur l'accueil",
                        detail: "Claude propose trois rangées d'après votre bibliothèque et vos recherches.") {
                 Toggle("", isOn: $state.aiEnabled)

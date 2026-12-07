@@ -69,6 +69,13 @@ final class PaletteModel: ObservableObject {
                 state.query = text
                 state.runSearch()
             })
+            if state.aiEnabled, !text.hasPrefix("http") {
+                shown.append(PaletteItem(id: "smart-search", symbol: "sparkles", title: "Demander à Claude « \(text) »",
+                                         subtitle: "Recherche en langage naturel") {
+                    state.query = text
+                    state.runSmartSearch()
+                })
+            }
         }
         items = shown
         selection = min(selection, max(shown.count - 1, 0))

@@ -151,6 +151,43 @@ extension AppState {
         }
     }
 
+    /// Range les abonnements en catégories avec Claude. Tant qu'il reste des chaînes hors catégorie, seules
+    /// celles-ci sont rangées et le rangement fait à la main est conservé ; sinon tout est reclassé.
+    func organizeSubscriptions() async {
+        guard !organizing else { return }
+        guard aiEnabled, APIKeyStore.hasKey else { show(toast: "Activez les suggestions par Claude dans Réglages → Accueil pour ranger vos abonnements."); return }
+        let before = subscriptions.groups
+        let loose = subscriptions.ungrouped
+        let partial = !before.isEmpty && !loose.isEmpty
+        let targets = partial ? loose : subscriptions.channels
+        guard !targets.isEmpty else { return }
+        organizing = true
+        defer { organizing = false }
+        var samples: [String: [String]] = [:]
+        for video in subscriptions.feed { if let id = video.channelID { samples[id, default: []].append(video.title) } }
+        do {
+            let existing = partial ? before.map { group in (name: group.name, members: subscriptions.channels(in: group).map(\.name)) } : []
+            let proposed = try await ClaudeClient.groupChannels(targets.map { (name: $0.name, samples: samples[$0.id] ?? []) }, existing: existing)
+            var groups = partial ? before : []
+            for item in proposed {
+                let ids = item.members.map { targets[$0].id }
+                if let index = groups.firstIndex(where: { $0.name.caseInsensitiveCompare(item.name) == .orderedSame }) {
+                    groups[index].channelIDs += ids
+                } else {
+                    groups.append(ChannelGroup(name: item.name, channelIDs: ids))
+                }
+            }
+            subscriptions.setGroups(groups)
+            subscriptionGroup = ""
+            let count = subscriptions.groups.count
+            show(toast: partial ? "\(loose.count) chaîne\(loose.count > 1 ? "s rangées" : " rangée")" : "Abonnements rangés en \(count) catégories") { [weak self] in
+                self?.subscriptions.setGroups(before)
+            }
+        } catch {
+            show(toast: "Rangement impossible : \(error.localizedDescription)")
+        }
+    }
+
     /// Chaînes à découvrir d'après les abonnements. Claude n'est rappelé que si les abonnements ont changé
     /// (au plus une fois par jour) ou sur demande : chaque appel est facturé sur la clé de l'utilisateur.
     func loadDiscover(force: Bool, names: [String]? = nil) async {

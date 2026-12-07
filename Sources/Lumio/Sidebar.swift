@@ -64,8 +64,23 @@ struct Sidebar: View {
                 }
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 2) {
-                        ForEach(subscriptions.channels) { channel in
-                            channelLink(channel)
+                        if subscriptions.groups.isEmpty {
+                            ForEach(subscriptions.channels) { channel in
+                                channelLink(channel)
+                            }
+                        } else {
+                            // Rangées par catégorie, puis les chaînes hors catégorie.
+                            ForEach(subscriptions.groups) { group in
+                                let members = subscriptions.channels(in: group)
+                                if !members.isEmpty {
+                                    groupHeader(group.name)
+                                    ForEach(members) { channelLink($0) }
+                                }
+                            }
+                            if !subscriptions.ungrouped.isEmpty {
+                                groupHeader("Sans catégorie")
+                                ForEach(subscriptions.ungrouped) { channelLink($0) }
+                            }
                         }
                     }
                 }
@@ -118,6 +133,22 @@ struct Sidebar: View {
                 if Task.isCancelled { return }
                 await state.loadChannelArt(id: channel.id)
             }
+        }
+    }
+
+    /// Petit titre d'une catégorie d'abonnements ; un simple espace quand le menu est replié.
+    @ViewBuilder private func groupHeader(_ name: String) -> some View {
+        if collapsed {
+            Rectangle().fill(Color.white.opacity(0.08)).frame(width: 18, height: 1).padding(.vertical, 6)
+        } else {
+            Text(name)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.dim)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 28)
+                .padding(.top, 10)
+                .padding(.bottom, 2)
         }
     }
 

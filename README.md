@@ -175,6 +175,11 @@ affiches, descriptions), **Téléchargements** (dossier, résolution par défaut
   chaîne. L'onglet **Mes abonnements** réunit vos chaînes (un clic ouvre leur page, un clic droit
   désabonne) et leurs dernières vidéos rangées par date, avec un filtre « Non vues » ; l'accueil en
   garde une rangée. Aucun compte YouTube n'est nécessaire : la liste reste sur votre Mac.
+- **Catégories d'abonnements** : rangez vos chaînes par catégorie (clic droit sur une chaîne →
+  « Ranger dans », bouton `+` pour en créer une). Les catégories filtrent l'onglet et regroupent les
+  chaînes dans le menu de gauche. Avec les suggestions par Claude activées, « Ranger avec Claude »
+  classe d'un coup les chaînes sans catégorie (ou toutes, s'il n'y en a encore aucune), avec un bouton
+  pour annuler.
 - **Chaînes à découvrir** (avec les suggestions par Claude activées) : sur la page d'une chaîne, le
   bouton « Chaînes similaires » propose des chaînes proches ; l'onglet **Mes abonnements** en suggère
   d'après celles que vous suivez. Chaque nom proposé est vérifié sur YouTube avant d'être affiché.
@@ -216,6 +221,19 @@ activez l'interrupteur.
 - **Le coût** est facturé sur votre clé. Lumio ne rappelle l'API que si la liste de vos vidéos ou de vos recherches a changé,
   au plus une fois par heure, ou quand vous cliquez sur « Actualiser les suggestions ».
 - Claude propose des recherches, pas des vidéos : c'est yt-dlp qui remplit ensuite chaque rangée.
+- **Recherche en langage naturel** : écrivez ce que vous cherchez (« un documentaire sur l'espace de
+  moins de 30 minutes, en français ») puis cliquez sur l'étincelle du champ de recherche, ou sur
+  « Demander à Claude » au-dessus des résultats. Claude en tire des mots-clés et des filtres de durée et
+  de date, affichés au-dessus des résultats. La langue n'est pas un filtre : elle oriente seulement les
+  mots-clés. Seule la phrase tapée est envoyée, et uniquement quand vous le demandez.
+- **Demander à la vidéo** : pendant la lecture, l'étincelle des commandes ouvre un champ où poser une
+  question (« à quel moment il parle du prix ? »). Claude propose d'abord quelques questions propres à
+  la vidéo, puis répond d'après les sous-titres de la langue d'origine et indique les passages où
+  aller ; `↑` `↓` choisissent, `Entrée` valide. Les sous-titres de la vidéo sont envoyés à l'ouverture
+  du panneau (pour les questions proposées), puis avec chaque question posée. Sans sous-titres, la
+  fonction n'est pas proposée.
+- **Ranger les abonnements** : « Ranger avec Claude » envoie les noms des chaînes suivies, quelques
+  titres récents de chacune et les noms de vos catégories, uniquement quand vous cliquez.
 - **Chaînes à découvrir** : pour proposer des chaînes, Lumio envoie le nom de la chaîne ouverte, les
   titres de ses vidéos récentes, les noms de vos abonnements (60 au plus) et quelques titres récents de chacun. Les propositions sont gardées en cache : Claude n'est rappelé
   que sur demande, ou au plus une fois par jour quand vos abonnements ont changé.
@@ -370,6 +388,7 @@ pour les téléchargements.
 | `Navigation.swift` | Historique des pages, mémoire du défilement, routage des touches, parcours des cartes au clavier, messages avec annulation, squelettes de chargement |
 | `Palette.swift` | Palette de commandes |
 | `Preview.swift` | Aperçu vidéo au survol d'une carte |
+| `Smart.swift` | Recherche en langage naturel et questions à la vidéo, via Claude |
 | `Discover.swift` | Chaînes similaires et chaînes à découvrir, proposées par Claude et vérifiées sur YouTube |
 | `Sponsors.swift` | Passages à sauter dans une vidéo (sponsors, intros, génériques) |
 | `Titles.swift` | Titres d'origine des vidéos, à la place des traductions de YouTube |

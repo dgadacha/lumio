@@ -31,6 +31,7 @@ suivante.
 | ++f++ | Plein écran |
 | ++1++ à ++9++, ++0++ | Sauter à 10–90 % de la vidéo, ou revenir au début |
 | ++enter++ ou ++r++ | Revenir au passage qui vient d'être sauté (sponsor, intro…), ou passer celui qu'on est en train de regarder, selon le bouton affiché |
+| ++arrow-up++ ++arrow-down++ puis ++enter++ | Dans le panneau « Demander à la vidéo » : choisir une question proposée ou un passage, puis valider |
 | ++esc++ | Fermer le panneau ouvert, puis quitter le plein écran, puis le lecteur |
 
 La molette règle le volume, et un double-clic passe en plein écran.

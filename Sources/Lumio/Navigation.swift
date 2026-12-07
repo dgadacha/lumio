@@ -548,6 +548,19 @@ final class KeyRouter {
         // Le lecteur passe avant une saisie restée en cours dessous : le champ de recherche, masqué,
         // ne doit pas avaler Espace ou les flèches.
         if playerCovers {
+            // Panneau « Demander à la vidéo » : la saisie va au champ, pas aux raccourcis du lecteur.
+            if let player, player.panel == .ask, !player.isMini {
+                switch event.keyCode {
+                case 53:
+                    event.window?.makeFirstResponder(nil)
+                    player.panel = nil
+                    return false
+                case 125: player.askMove(1); return false
+                case 126: player.askMove(-1); return false
+                case 36, 76: player.askActivate(); return false
+                default: return true
+                }
+            }
             if typing { event.window?.makeFirstResponder(nil) }
             return player?.handle(key: event) ?? true
         }

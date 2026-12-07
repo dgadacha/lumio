@@ -782,6 +782,22 @@ struct SearchView: View {
             title: state.searchedQuery.isEmpty ? "Recherche" : "Résultats pour « \(state.searchedQuery) »",
             subtitle: state.searching ? "" : (state.results.isEmpty ? "" : "\(state.results.count) vidéos")
         ) {
+            // Ce que Claude a compris, ou le bouton pour lui confier la phrase tapée.
+            if let smart = state.smartSearch {
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+                    Text("Compris : \(smart.summary)").font(.system(size: 13, weight: .medium))
+                }
+            } else if state.aiEnabled, !state.searching, !state.searchedQuery.isEmpty, !state.searchedQuery.hasPrefix("http") {
+                IdeaButton(title: "Demander à Claude", busy: false) {
+                    state.query = state.searchedQuery
+                    state.runSmartSearch()
+                }
+                .help("Laisser Claude traduire cette phrase en mots-clés et en filtres de durée et de date")
+            }
+            if let note = state.smartNote {
+                Text(note).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+            }
             if state.searching {
                 SkeletonGrid()
             } else if let error = state.searchError {

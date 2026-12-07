@@ -121,9 +121,19 @@ struct FollowedChannel: Codable, Hashable, Identifiable {
     var videosURL: String { "https://www.youtube.com/channel/\(id)/videos" }
 }
 
+/// Catégorie d'abonnements créée par l'utilisateur (« Jeux vidéo », « Sciences »…). Une chaîne n'est que dans une seule.
+struct ChannelGroup: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var name: String
+    var channelIDs: [String]
+}
+
 @MainActor
 final class Subscriptions: ObservableObject {
     @Published private(set) var channels: [FollowedChannel] = []
+    /// Catégories, dans l'ordre choisi par l'utilisateur.
+    @Published private(set) var groups: [ChannelGroup] = []
+    private let groupsFile = Paths.support.appendingPathComponent("subscription-groups.json")
     /// Dernières vidéos des chaînes suivies, de la plus récente à la plus ancienne.
     @Published private(set) var feed: [VideoSummary] = []
     @Published private(set) var loading = false
@@ -152,6 +162,81 @@ final class Subscriptions: ObservableObject {
             feed = cache.videos
             feedDate = cache.date
         }
+        if let data = try? Data(contentsOf: groupsFile),
+           let decoded = try? JSONDecoder().decode([ChannelGroup].self, from: data) {
+            groups = decoded
+        }
+    }
+
+    // MARK: Catégories
+
+    private func saveGroups() {
+        guard !isTestRun, let data = try? JSONEncoder().encode(groups) else { return }
+        try? data.write(to: groupsFile, options: .atomic)
+    }
+
+    func group(of channelID: String) -> ChannelGroup? {
+        groups.first { $0.channelIDs.contains(channelID) }
+    }
+
+    /// Chaînes d'une catégorie, dans l'ordre alphabétique habituel.
+    func channels(in group: ChannelGroup) -> [FollowedChannel] {
+        channels.filter { group.channelIDs.contains($0.id) }
+    }
+
+    var ungrouped: [FollowedChannel] {
+        let placed = Set(groups.flatMap(\.channelIDs))
+        return channels.filter { !placed.contains($0.id) }
+    }
+
+    @discardableResult
+    func addGroup(named name: String) -> UUID? {
+        let clean = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+        guard !clean.isEmpty else { return nil }
+        if let same = groups.first(where: { $0.name.caseInsensitiveCompare(clean) == .orderedSame }) { return same.id }
+        let group = ChannelGroup(name: clean, channelIDs: [])
+        groups.append(group)
+        saveGroups()
+        return group.id
+    }
+
+    func renameGroup(_ id: UUID, to name: String) {
+        let clean = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+        guard !clean.isEmpty, let index = groups.firstIndex(where: { $0.id == id }) else { return }
+        groups[index].name = clean
+        saveGroups()
+    }
+
+    func deleteGroup(_ id: UUID) {
+        groups.removeAll { $0.id == id }
+        saveGroups()
+    }
+
+    func moveGroup(_ id: UUID, by step: Int) {
+        guard let index = groups.firstIndex(where: { $0.id == id }) else { return }
+        let target = index + step
+        guard groups.indices.contains(target) else { return }
+        groups.swapAt(index, target)
+        saveGroups()
+    }
+
+    /// Range une chaîne dans une catégorie ; `nil` la remet hors catégorie.
+    func move(channel channelID: String, to groupID: UUID?) {
+        for index in groups.indices { groups[index].channelIDs.removeAll { $0 == channelID } }
+        if let groupID, let index = groups.firstIndex(where: { $0.id == groupID }) { groups[index].channelIDs.append(channelID) }
+        saveGroups()
+    }
+
+    /// Remplace tout le rangement (rangement automatique, ou son annulation).
+    func setGroups(_ new: [ChannelGroup]) {
+        let followed = Set(channels.map(\.id))
+        var seen = Set<String>()
+        groups = new.map { group in
+            var group = group
+            group.channelIDs = group.channelIDs.filter { followed.contains($0) && seen.insert($0).inserted }
+            return group
+        }
+        saveGroups()
     }
 
     private func save() {
@@ -168,6 +253,7 @@ final class Subscriptions: ObservableObject {
         if isFollowing(id) {
             channels.removeAll { $0.id == id }
             feed.removeAll { $0.channelID == id }
+            if group(of: id) != nil { move(channel: id, to: nil) }
         } else {
             channels.append(FollowedChannel(id: id, name: name))
             channels.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }

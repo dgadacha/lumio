@@ -40,9 +40,23 @@ YouTube n'est nécessaire : la liste reste sur votre Mac.
 
 ![Mes abonnements](../screenshots/subscriptions.jpg)
 
+Pour vous y retrouver, rangez vos chaînes par **catégorie** : le bouton **+** en crée une, et un clic
+droit sur une chaîne (**Ranger dans**) l'y place. Les catégories filtrent l'onglet et regroupent les
+chaînes dans le menu de gauche. Avec les suggestions par Claude activées, **Ranger avec Claude** classe
+d'un coup les chaînes sans catégorie ; le message qui s'affiche permet d'annuler.
+
 Avec les suggestions par Claude activées (**Réglages → Accueil**), Lumio propose aussi des chaînes :
 le bouton **Chaînes similaires** sur la page d'une chaîne, et la rangée **Chaînes à découvrir** en haut
 de vos abonnements. Seuls les noms de la chaîne ouverte et de vos abonnements, avec les titres de leurs vidéos récentes, sont envoyés.
+
+Deux autres usages de Claude, toujours à la demande :
+
+- **Recherche en langage naturel** : tapez une phrase (« un documentaire sur l'espace de moins de
+  30 minutes ») et cliquez sur l'étincelle du champ de recherche. Claude en tire les mots-clés et les
+  filtres de durée et de date.
+- **Demander à la vidéo** : pendant la lecture, l'étincelle des commandes permet de poser une question ;
+  Claude propose quelques questions propres à la vidéo, répond d'après les sous-titres et indique les
+  passages où aller.
 
 ## Dans le lecteur
 
