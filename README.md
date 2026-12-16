@@ -17,7 +17,7 @@ in the format of your choice to watch offline.
 
 <img src="docs/screenshots/en/home.jpg" alt="Lumio's home screen: featured banner, followed channels in the sidebar and rows of videos">
 
-**[Manual: installing and getting started with Lumio](https://dgadacha.github.io/lumio/)** (in French)
+**[Manual: installing and getting started with Lumio](https://dgadacha.github.io/lumio/)**
 
 </div>
 
@@ -294,7 +294,7 @@ On first access, macOS asks you to allow Lumio to read the Downloads folder.
 
 ## Installation
 
-The [manual](https://dgadacha.github.io/lumio/) (in French) covers installation step by step, updating and
+The [manual](https://dgadacha.github.io/lumio/) covers installation step by step, updating and
 common problems. In short:
 
 ### Requirements
@@ -355,7 +355,7 @@ cd lumio/linux && ./build-deb.sh --install
 
 The script builds a `.deb` package and hands it to `apt`, which installs its dependencies (GTK 4,
 libadwaita, mpv, ffmpeg, Python). The [Lumio on Linux](https://dgadacha.github.io/lumio/wiki/linux/)
-page of the manual (in French) details what gets installed, what is still missing compared with the Mac, and what has been
+page of the manual details what gets installed, what is still missing compared with the Mac, and what has been
 tested.
 
 ## Where the data lives

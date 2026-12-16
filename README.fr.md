@@ -17,7 +17,7 @@ dans le format de votre choix pour regarder hors ligne.
 
 <img src="docs/screenshots/home.jpg" alt="Accueil de Lumio : bannière à la une et rangées de vidéos">
 
-**[Manuel : installer et prendre en main Lumio](https://dgadacha.github.io/lumio/)**
+**[Manuel : installer et prendre en main Lumio](https://dgadacha.github.io/lumio/fr/)**
 
 </div>
 
@@ -286,7 +286,7 @@ Au premier accès, macOS demande d'autoriser Lumio à lire le dossier Téléchar
 
 ## Installation
 
-Le [manuel](https://dgadacha.github.io/lumio/) détaille l'installation pas à pas, la mise à jour et
+Le [manuel](https://dgadacha.github.io/lumio/fr/) détaille l'installation pas à pas, la mise à jour et
 les problèmes fréquents. En résumé :
 
 ### Prérequis
@@ -346,7 +346,7 @@ cd lumio/linux && ./build-deb.sh --install
 ```
 
 Le script construit un paquet `.deb` et le confie à `apt`, qui installe ses dépendances (GTK 4,
-libadwaita, mpv, ffmpeg, Python). La page [Lumio sous Linux](https://dgadacha.github.io/lumio/wiki/linux/)
+libadwaita, mpv, ffmpeg, Python). La page [Lumio sous Linux](https://dgadacha.github.io/lumio/fr/wiki/linux/)
 du manuel détaille ce qui est installé, ce qui manque encore par rapport au Mac, et ce qui a été
 vérifié.
 

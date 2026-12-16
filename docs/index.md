@@ -1,46 +1,47 @@
-# Manuel de Lumio
+# Lumio manual
+
+**English** · [Français](fr/index.md)
 
 <div class="lu-hero" markdown>
 
 ![Lumio](wordmark.png){ .lu-icon width="260" }
 
-Un client YouTube local pour macOS, pensé comme une plateforme de streaming.
+A local YouTube client for macOS, designed like a streaming service.
 
 </div>
 
-![L'accueil de Lumio : une vidéo à la une, puis des rangées par thème](screenshots/home.jpg)
+![Lumio's home screen: featured banner, followed channels in the sidebar and rows of videos](screenshots/en/home.jpg)
 
-Lumio parcourt YouTube en rangées, lit les vidéos tout de suite en streaming ou les télécharge dans
-le format de votre choix, et range les films et séries que vous avez déjà sur votre disque. Tout
-reste sur votre Mac : aucun compte n'est demandé.
+Lumio browses YouTube in rows, plays videos right away by streaming them or downloads them in the
+format of your choice, and organizes the movies and shows you already have on your disk. Everything
+stays on your Mac: no account is required.
 
-Ce manuel explique comment l'installer, puis comment s'en servir au quotidien.
+This manual explains how to install it, then how to use it day to day.
 
-## Prise en main
+## Getting started
 
-- [Installer Lumio](wiki/installer.md) : ce qu'il faut, les trois commandes, le premier lancement.
-- [Lumio sous Linux](wiki/linux.md) : la version pour Ubuntu et Debian, ce qu'elle fait déjà et comment l'installer.
-- [Premiers pas](wiki/premiers-pas.md) : chercher, regarder, télécharger.
-- [Mettre à jour ou désinstaller](wiki/mise-a-jour.md)
+- [Installing Lumio](wiki/install.md): what you need, the three commands, the first launch.
+- [Lumio on Linux](wiki/linux.md): the version for Ubuntu and Debian, what it already does and how to install it.
+- [First steps](wiki/getting-started.md): searching, watching, downloading.
+- [Updating or uninstalling](wiki/update.md)
 
-## Regarder
+## Watching
 
-- [La file d'attente](wiki/file-attente.md) : préparer ce qui sera lu à la suite.
-- [Mode TV](wiki/mode-tv.md) : Lumio sur un téléviseur, depuis le canapé.
-- [La télécommande sur le téléphone](wiki/telecommande.md)
-- [Films et séries du disque](wiki/films-series.md)
+- [The queue](wiki/queue.md): lining up what will play next.
+- [TV mode](wiki/tv-mode.md): Lumio on a television, from the couch.
+- [The remote on your phone](wiki/remote.md)
+- [Movies and shows on your disk](wiki/movies-shows.md)
 
-## Réglages
+## Settings
 
-- [Les cinq rubriques des Réglages](wiki/reglages.md)
+- [The five sections of the Settings](wiki/settings.md)
 
-## Aide
+## Help
 
-- [Raccourcis clavier](wiki/raccourcis.md)
-- [Problèmes fréquents](wiki/depannage.md)
+- [Keyboard shortcuts](wiki/shortcuts.md)
+- [Common problems](wiki/troubleshooting.md)
 
 ---
 
-Lumio est un outil personnel. Ne téléchargez que des contenus dont vous détenez les droits, qui sont
-sous licence libre, ou dont l'ayant droit autorise la copie. Lumio n'est affilié ni à YouTube ni à
-Google.
+Lumio is a personal tool. Only download content you hold the rights to, that is under a free
+license, or whose rights holder allows copying. Lumio is not affiliated with YouTube or Google.

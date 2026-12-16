@@ -5,7 +5,7 @@
 Votre téléphone pilote Lumio, sans rien y installer : il ouvre une page servie par l'app, sur le
 réseau de la maison.
 
-![La télécommande sur un téléphone](../screenshots/remote.jpg){ .lu-phone }
+![La télécommande sur un téléphone](../../screenshots/remote.jpg){ .lu-phone }
 
 ## La relier
 

@@ -1,19 +1,20 @@
 # Le manuel de Lumio, publié avec GitHub Pages (.github/workflows/docs.yml).
-# Les pages sont docs/index.md et les fichiers Markdown de docs/wiki. Une nouvelle page s'ajoute
-# à `nav` ci-dessous. Les captures sont dans docs/screenshots (elles servent aussi au README).
-site_name: Manuel de Lumio
-site_description: Installer et prendre en main Lumio, le client YouTube local pour macOS
+# Il existe en anglais (docs/index.md et docs/wiki) et en français (docs/fr). Une nouvelle page
+# s'ajoute dans les deux langues et dans `nav` ci-dessous. Les captures sont dans docs/screenshots
+# (en français) et docs/screenshots/en (en anglais) ; elles servent aussi aux README.
+site_name: Lumio manual
+site_description: Install and get started with Lumio, the local YouTube client for macOS
 site_url: https://dgadacha.github.io/lumio/
 repo_url: https://github.com/dgadacha/lumio
 repo_name: dgadacha/lumio
 edit_uri: edit/main/docs/
-copyright: Lumio — licence MIT
+copyright: Lumio — MIT license
 
 docs_dir: docs
 
 theme:
   name: material
-  language: fr
+  language: en
   logo: icon.png
   favicon: icon.png
   font:
@@ -37,7 +38,9 @@ extra_css:
 
 plugins:
   - search:
-      lang: fr
+      lang:
+        - en
+        - fr
 
 markdown_extensions:
   - tables
@@ -48,20 +51,46 @@ markdown_extensions:
   - toc:
       permalink: true
 
+extra:
+  alternate:
+    - name: English
+      link: /lumio/
+      lang: en
+    - name: Français
+      link: /lumio/fr/
+      lang: fr
+
 nav:
-  - Accueil: index.md
-  - Prise en main:
-      - Installer Lumio: wiki/installer.md
-      - Lumio sous Linux: wiki/linux.md
-      - Premiers pas: wiki/premiers-pas.md
-      - Mettre à jour ou désinstaller: wiki/mise-a-jour.md
-  - Regarder:
-      - La file d'attente: wiki/file-attente.md
-      - Mode TV: wiki/mode-tv.md
-      - La télécommande sur le téléphone: wiki/telecommande.md
-      - Films et séries du disque: wiki/films-series.md
-  - Réglages:
-      - Les cinq rubriques: wiki/reglages.md
-  - Aide:
-      - Raccourcis clavier: wiki/raccourcis.md
-      - Problèmes fréquents: wiki/depannage.md
+  - Home: index.md
+  - Getting started:
+      - Install Lumio: wiki/install.md
+      - Lumio on Linux: wiki/linux.md
+      - First steps: wiki/getting-started.md
+      - Update or uninstall: wiki/update.md
+  - Watching:
+      - The queue: wiki/queue.md
+      - TV mode: wiki/tv-mode.md
+      - The remote on your phone: wiki/remote.md
+      - Movies and shows from your disk: wiki/movies-shows.md
+  - Settings:
+      - The five sections: wiki/settings.md
+  - Help:
+      - Keyboard shortcuts: wiki/shortcuts.md
+      - Troubleshooting: wiki/troubleshooting.md
+  - Français:
+      - Accueil: fr/index.md
+      - Prise en main:
+          - Installer Lumio: fr/wiki/installer.md
+          - Lumio sous Linux: fr/wiki/linux.md
+          - Premiers pas: fr/wiki/premiers-pas.md
+          - Mettre à jour ou désinstaller: fr/wiki/mise-a-jour.md
+      - Regarder:
+          - La file d'attente: fr/wiki/file-attente.md
+          - Mode TV: fr/wiki/mode-tv.md
+          - La télécommande sur le téléphone: fr/wiki/telecommande.md
+          - Films et séries du disque: fr/wiki/films-series.md
+      - Réglages:
+          - Les cinq rubriques: fr/wiki/reglages.md
+      - Aide:
+          - Raccourcis clavier: fr/wiki/raccourcis.md
+          - Problèmes fréquents: fr/wiki/depannage.md

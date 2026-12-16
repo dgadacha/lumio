@@ -47,6 +47,12 @@ indique les pistes manquantes. Réessayez plus tard.
 - Si le pare-feu de macOS demande d'autoriser Lumio à recevoir des connexions, acceptez.
 - Après **Nouveau lien**, scannez de nouveau le QR code.
 
+## Lumio s'affiche en anglais, ou en français
+
+L'interface suit la langue du Mac : en français si le Mac est en français, en anglais sinon. Pour
+choisir vous-même, ouvrez **Réglages Système → Général → Langue et région → Applications**, ajoutez
+Lumio et choisissez sa langue.
+
 ## macOS redemande l'accès au Trousseau
 
 C'est normal après une reconstruction : la signature locale de l'app a changé. Acceptez, ou

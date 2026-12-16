@@ -5,7 +5,7 @@
 La file d'attente contient les vidéos à lire **à la suite**, dans l'ordre que vous choisissez.
 Préparez votre soirée, lancez la première : le reste s'enchaîne.
 
-![Le panneau de la file d'attente](../screenshots/queue.jpg)
+![Le panneau de la file d'attente](../../screenshots/queue.jpg)
 
 ## Ajouter une vidéo
 

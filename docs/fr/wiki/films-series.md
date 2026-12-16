@@ -32,4 +32,6 @@ les doublons et ignore les vidéos personnelles.
   **Réglages → Films et séries**, Lumio affiche les affiches, les images de fond et les résumés
   d'épisodes. Seuls le titre et l'année de chaque œuvre sont envoyés.
 - **Claude** : avec votre clé API (rubrique **Accueil** des Réglages), Claude rédige le synopsis et
-  les genres. Seuls le titre, l'année et le type sont envoyés, jamais les noms de fichiers.
+  les genres. Seuls le titre, l'année et le type sont envoyés, jamais les noms de fichiers. L'option
+  est active dès qu'une clé est enregistrée : les titres partent à la première analyse. Elle se
+  désactive dans **Réglages → Films et séries**.

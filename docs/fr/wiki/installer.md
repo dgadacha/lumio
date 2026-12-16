@@ -63,7 +63,7 @@ Le script compile, assemble `build/Lumio.app`, la signe localement, puis la copi
 Lumio installe sa propre copie de **yt-dlp** dans son dossier de données, sans rien modifier
 d'autre sur le système. Cela prend moins d'une minute ; l'accueil se remplit ensuite.
 
-![L'accueil une fois le moteur installé](../screenshots/home.jpg)
+![L'accueil une fois le moteur installé](../../screenshots/home.jpg)
 
 Le moteur est ensuite **mis à jour tout seul**, une fois par jour, quand aucun téléchargement n'est
 en cours. YouTube change souvent, et un moteur de quelques mois est refusé : laissez cette option

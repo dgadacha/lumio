@@ -4,7 +4,7 @@ La version Linux de [Lumio](../README.md), pour Ubuntu 24.04 et Debian 13 ou plu
 interface GTK 4 et libadwaita en Python, lecteur mpv, moteur yt-dlp.
 
 L'installation, ce que fait cette version et ce qui a été vérifié sont décrits dans le manuel :
-[Lumio sous Linux](https://dgadacha.github.io/lumio/wiki/linux/) (source : `docs/wiki/linux.md`).
+[Lumio sous Linux](https://dgadacha.github.io/lumio/fr/wiki/linux/) (source : `docs/fr/wiki/linux.md`).
 
 ```bash
 ./build-deb.sh --install

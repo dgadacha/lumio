@@ -5,7 +5,7 @@
 Les Réglages s'ouvrent depuis le bas du menu de gauche. Les onglets sous le titre passent d'une
 rubrique à l'autre ; Lumio retient la dernière ouverte.
 
-![Les Réglages, rubrique Lecture](../screenshots/settings.jpg)
+![Les Réglages, rubrique Lecture](../../screenshots/settings.jpg)
 
 | Rubrique | Ce qu'on y règle |
 |---|---|
@@ -20,11 +20,21 @@ rubrique à l'autre ; Lumio retient la dernière ouverte.
 Lumio fonctionne sans aucune clé. Deux services facultatifs en demandent une, stockée dans le
 Trousseau de macOS :
 
-- **Claude** (rubrique Accueil) : des rangées « Pour vous » et les synopsis de vos films et séries.
-  Désactivé par défaut ; l'usage est facturé sur votre clé.
+- **Claude** (rubrique Accueil) : des rangées « Pour vous » sur l'accueil, les chaînes à découvrir, le
+  rangement des abonnements (**Ranger avec Claude**), la recherche en langage naturel,
+  **Demander à la vidéo** et les synopsis de vos films et séries. Les suggestions sont désactivées par
+  défaut ; les descriptions des films et séries, elles, sont actives dès qu'une clé est enregistrée
+  (elles se désactivent dans la rubrique Films et séries). L'usage est facturé sur votre clé.
 - **TMDB** (rubrique Films et séries) : affiches et résumés d'épisodes. La clé est gratuite.
 
-Chaque rubrique indique précisément ce qui est envoyé à ces services.
+Chaque rubrique indique précisément ce qui est envoyé à ces services ; pour Claude, le détail par
+fonction est aussi dans [Premiers pas](premiers-pas.md).
+
+## La langue de l'interface
+
+Lumio existe en français et en anglais, et suit la langue de votre Mac : en français si le Mac est en
+français, en anglais sinon. Pour imposer l'une ou l'autre, ouvrez **Réglages Système → Général →
+Langue et région → Applications**, ajoutez Lumio et choisissez sa langue.
 
 ## Libérer de la place
 

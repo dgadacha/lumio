@@ -1,76 +1,81 @@
-# Lumio sous Linux (Ubuntu et Debian)
+# Lumio on Linux (Ubuntu and Debian)
 
-[Accueil](../index.md) › Prise en main
+[Home](../index.md) › Getting started
 
-Lumio existe aussi pour Linux. Ce n'est pas l'app du Mac recompilée : c'est une seconde
-application, écrite pour le bureau Linux, qui reprend le même moteur (yt-dlp), les mêmes options
-de téléchargement et la même présentation. Son code est dans le dossier `linux/` du dépôt.
+Lumio also exists for Linux. It is not the Mac app recompiled: it is a second
+application, written for the Linux desktop, that uses the same engine (yt-dlp), the same download
+options and the same presentation. Its code is in the repository's `linux/` folder.
 
-![Fiche d'une vidéo dans Lumio pour Linux : formats proposés, résolution, codec](../screenshots/linux-fiche.jpg)
+![A video's detail page in Lumio for Linux: available formats, resolution, codec. The Linux interface shown is in French.](../screenshots/linux-fiche.jpg)
 
-!!! note "Une première version"
-    Cette version couvre le cœur de Lumio. Les abonnements, la file « Lire ensuite », les films
-    et séries du disque, le mode TV et la télécommande sur le téléphone n'y sont pas encore :
-    voir [Ce qui n'y est pas encore](#ce-qui-ny-est-pas-encore).
+!!! note "A first version"
+    This version covers the core of Lumio. Subscriptions, the “Up next” queue, movies
+    and shows on your disk, TV mode and the remote on your phone are not there yet:
+    see [What is not there yet](#what-is-not-there-yet).
 
-## Ce qu'il faut
+!!! note "The interface is in French only"
+    The Linux app has not been translated: its interface is in French, whatever the system
+    language. On this page, the labels you will see on screen are quoted in French, followed by
+    their meaning in English.
 
-- **Ubuntu 24.04 LTS** ou plus récent, ou **Debian 13** ou plus récent. Les versions plus anciennes
-  n'ont pas les bibliothèques nécessaires (GTK 4.12, libadwaita 1.5).
-- Une connexion au premier lancement : Lumio y installe sa propre copie de yt-dlp.
+## What you need
 
-Le paquet ne contient que du Python : le même fichier `.deb` s'installe sur un PC (amd64) comme
-sur une machine ARM (arm64).
+- **Ubuntu 24.04 LTS** or later, or **Debian 13** or later. Older versions
+  do not have the required libraries (GTK 4.12, libadwaita 1.5).
+- A connection on first launch: Lumio installs its own copy of yt-dlp then.
+
+The package contains only Python: the same `.deb` file installs on a PC (amd64) as well as
+on an ARM machine (arm64).
 
 ## Installation
 
 <ol class="lu-steps" markdown>
 <li markdown>
-**Installez de quoi récupérer les sources et construire le paquet.**
+**Install what you need to get the source code and build the package.**
 
 ```bash
 sudo apt install git dpkg-dev
 ```
 </li>
 <li markdown>
-**Récupérez les sources.**
+**Get the source code.**
 
 ```bash
 git clone https://github.com/dgadacha/lumio.git
 ```
 </li>
 <li markdown>
-**Construisez le paquet et installez-le.**
+**Build the package and install it.**
 
 ```bash
 cd lumio/linux && ./build-deb.sh --install
 ```
 
-Le script assemble `build/lumio_0.1.0_all.deb`, puis le confie à `apt`, qui installe avec lui tout
-ce dont Lumio a besoin. Sans `--install`, le paquet reste dans `build/` ; vous l'installez alors
-avec `sudo apt install ./build/lumio_0.1.0_all.deb`.
+The script assembles `build/lumio_0.1.0_all.deb`, then hands it to `apt`, which installs along with it
+everything Lumio needs. Without `--install`, the package stays in `build/`; you then install it
+with `sudo apt install ./build/lumio_0.1.0_all.deb`.
 </li>
 <li markdown>
-**Lancez Lumio** depuis le menu des applications, ou avec la commande `lumio`.
+**Launch Lumio** from the applications menu, or with the `lumio` command.
 </li>
 </ol>
 
-### Ce que le paquet installe avec lui
+### What the package installs along with it
 
-`apt` s'en charge ; la liste est là pour savoir ce qui arrive sur la machine.
+`apt` takes care of it; the list is here so you know what ends up on the machine.
 
-| Paquet | Rôle |
+| Package | Role |
 |---|---|
-| `python3`, `python3-gi`, `python3-gi-cairo` | Le langage de l'app et son lien avec GTK |
-| `gir1.2-gtk-4.0`, `gir1.2-adw-1`, `gir1.2-graphene-1.0` | L'interface : GTK 4 et libadwaita |
-| `libmpv2`, `python3-mpv` | Le lecteur vidéo, mpv |
-| `ffmpeg` | Assemble la vidéo et l'audio des téléchargements |
-| `python3-venv` | L'environnement isolé où Lumio range son yt-dlp |
-| `adwaita-icon-theme`, `librsvg2-common` | Les icônes de l'interface |
-| `ca-certificates` | Les connexions sécurisées |
+| `python3`, `python3-gi`, `python3-gi-cairo` | The app's language and its binding to GTK |
+| `gir1.2-gtk-4.0`, `gir1.2-adw-1`, `gir1.2-graphene-1.0` | The interface: GTK 4 and libadwaita |
+| `libmpv2`, `python3-mpv` | The video player, mpv |
+| `ffmpeg` | Merges the video and audio of downloads |
+| `python3-venv` | The isolated environment where Lumio keeps its yt-dlp |
+| `adwaita-icon-theme`, `librsvg2-common` | The interface's icons |
+| `ca-certificates` | Secure connections |
 
-Pour essayer sans rien installer, installez ces paquets vous-même puis lancez l'app depuis les
-sources :
+To try it without installing anything, install these packages yourself then launch the app from the
+source code:
 
 ```bash
 sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-graphene-1.0 libmpv2 python3-mpv python3-venv ffmpeg adwaita-icon-theme librsvg2-common
@@ -80,126 +85,127 @@ sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-
 ./lumio.sh
 ```
 
-## Premier lancement
+## First launch
 
-Lumio installe sa copie de yt-dlp dans `~/.local/share/lumio/engine/`, avec le moteur JavaScript
-dont yt-dlp a besoin pour YouTube (deno, absent des dépôts d'Ubuntu et de Debian). Un bandeau
-l'annonce sur l'accueil ; comptez une minute. Rien d'autre n'est modifié sur le système.
+Lumio installs its copy of yt-dlp in `~/.local/share/lumio/engine/`, along with the JavaScript engine
+yt-dlp needs for YouTube (deno, which is not in the Ubuntu and Debian repositories). A banner
+announces it on the home screen; allow a minute. Nothing else is changed on the system.
 
-Le moteur est ensuite **mis à jour une fois par jour**, au lancement ou pendant que l'app est
-ouverte, quand aucun téléchargement n'est en cours.
-L'interrupteur et le bouton « Mettre à jour » sont dans **Réglages → Moteur de téléchargement**.
+The engine is then **updated once a day**, at launch or while the app is
+open, when no download is in progress.
+The switch and the “Mettre à jour” (Update) button are in **Réglages → Moteur de téléchargement**
+(Settings → Download engine).
 
-## Ce que fait cette version
+## What this version does
 
-- **Accueil en rangées**, avec une vidéo à la une et une rangée « Reprendre la lecture ». Les
-  rangées se modifient dans les Réglages : une ligne « Titre | recherche » par rangée.
-- **Recherche** par mots-clés, ou en collant le lien d'une vidéo, d'une playlist ou d'une chaîne.
-- **Fiche d'une vidéo** avec les formats réellement proposés : vidéo ou audio seul, résolution,
-  codec (H.264, AV1, VP9), format audio (M4A, MP3, Opus, FLAC), piste doublée, sous-titres,
-  chapitres, retrait des segments sponsorisés.
-- **Lecture en streaming** avec reprise là où vous vous étiez arrêté, choix de la définition,
-  sous-titres chargés à la demande, piste audio, vitesse.
-- **Bibliothèque** : ce qui est téléchargé se lit sans connexion. Un clic droit sur une carte
-  ouvre le dossier ou met le titre à la corbeille.
-- **Téléchargements** : progression, débit, temps restant, annulation, deux à la fois.
+- **Home screen in rows**, with a featured video and a “Reprendre la lecture” (Continue watching) row.
+  Rows are edited in the Settings: one “Title | search” line per row.
+- **Search** by keyword, or by pasting the link to a video, a playlist or a channel.
+- **A video's detail page** with the formats actually offered: video or audio only, resolution,
+  codec (H.264, AV1, VP9), audio format (M4A, MP3, Opus, FLAC), dubbed track, subtitles,
+  chapters, removal of sponsored segments.
+- **Streaming** that picks up where you left off, choice of resolution,
+  subtitles loaded on demand, audio track, speed.
+- **Library**: what is downloaded plays without a connection. A right-click on a card
+  opens the folder or moves the title to the trash.
+- **Downloads**: progress, speed, time remaining, cancellation, two at a time.
 
-Le lecteur étant mpv, deux limites du Mac disparaissent : le **streaming n'est pas plafonné à
-1080p** (réglez le plafond dans **Réglages → Lecture**, jusqu'à la 4K), et les fichiers **VP9 et
-AV1 se lisent dans l'app**.
+Because the player is mpv, two of the Mac's limitations disappear: **streaming is not capped at
+1080p** (set the cap in **Réglages → Lecture** (Settings → Playback), up to 4K), and **VP9 and
+AV1 files play in the app**.
 
-### Raccourcis du lecteur
+### Player shortcuts
 
-| Touche | Action |
+| Key | Action |
 |---|---|
-| ++space++ ou ++k++ | Lecture / pause |
-| ++left++ ++right++ ou ++j++ ++l++ | Reculer / avancer de 10 secondes |
-| ++up++ ++down++, molette | Volume |
-| ++m++ | Couper ou rétablir le son |
-| ++f++, double-clic | Plein écran |
-| ++1++ à ++9++, ++0++ | Sauter à 10–90 % de la vidéo, ou revenir au début |
-| ++esc++ | Quitter le plein écran, puis le lecteur |
+| ++space++ or ++k++ | Play / pause |
+| ++left++ ++right++ or ++j++ ++l++ | Skip back / forward 10 seconds |
+| ++up++ ++down++, scroll wheel | Volume |
+| ++m++ | Mute or unmute |
+| ++f++, double-click | Full screen |
+| ++1++ to ++9++, ++0++ | Jump to 10–90% of the video, or back to the start |
+| ++esc++ | Leave full screen, then the player |
 
-Dans le reste de l'app : ++ctrl+f++ place le curseur dans la recherche, ++esc++ ou ++alt+left++
-referme une fiche, ++ctrl+q++ quitte.
+In the rest of the app: ++ctrl+f++ puts the cursor in the search field, ++esc++ or ++alt+left++
+closes a detail page, ++ctrl+q++ quits.
 
-## Ce qui n'y est pas encore
+## What is not there yet
 
-Par rapport à la version macOS, il manque : les abonnements et « À regarder plus tard », la file
-d'attente « Lire ensuite », l'onglet Catégories et les pages de chaînes, les films et séries du
-disque, le mode TV, la télécommande sur le téléphone, la palette de commandes, le lecteur réduit,
-l'aperçu au survol, l'enchaînement automatique, et les options Claude et TMDB.
+Compared with the macOS version, the following are missing: subscriptions and “Watch later”, the
+“Up next” queue, the Categories tab and channel pages, movies and shows on your
+disk, TV mode, the remote on your phone, the command palette, the mini player,
+the hover preview, autoplay of the next video, and the Claude and TMDB options.
 
-## Où sont les données
+## Where the data lives
 
-| Quoi | Où |
+| What | Where |
 |---|---|
-| Vidéos, miniatures et sous-titres `.vtt` | `Lumio/` dans votre dossier Vidéos (modifiable dans les réglages) |
-| Index de la bibliothèque, historique et positions de lecture, réglages | `~/.local/share/lumio/` |
-| Copie privée de yt-dlp | `~/.local/share/lumio/engine/` |
-| Vignettes gardées en cache, accueil gardé six heures | `~/.cache/lumio/` |
+| Videos, thumbnails and `.vtt` subtitles | `Lumio/` in your Videos folder (can be changed in the settings) |
+| Library index, history and playback positions, settings | `~/.local/share/lumio/` |
+| Private copy of yt-dlp | `~/.local/share/lumio/engine/` |
+| Cached thumbnails, home screen kept for six hours | `~/.cache/lumio/` |
 
-## Mettre à jour ou désinstaller
+## Updating or uninstalling
 
-Pour mettre à jour, récupérez les sources et reconstruisez :
+To update, pull the source code and rebuild:
 
 ```bash
 cd lumio && git pull && cd linux && ./build-deb.sh --install
 ```
 
-Pour désinstaller :
+To uninstall:
 
 ```bash
 sudo apt remove lumio
 ```
 
-Vos vidéos et vos données restent en place. Pour les effacer aussi, supprimez les dossiers du
-tableau ci-dessus.
+Your videos and your data stay in place. To erase them as well, delete the folders in the
+table above.
 
-## Problèmes fréquents
+## Common problems
 
-### « Le moteur n'a pas pu être installé »
+### “Le moteur n'a pas pu être installé” (The engine could not be installed)
 
-Vérifiez la connexion, puis relancez depuis **Réglages → Moteur de téléchargement → Mettre à
-jour**. Si le message cite `python3-venv`, installez-le :
+Check the connection, then try again from **Réglages → Moteur de téléchargement → Mettre à
+jour** (Settings → Download engine → Update). If the message mentions `python3-venv`, install it:
 
 ```bash
 sudo apt install python3-venv
 ```
 
-### L'accueil reste vide, ou une vidéo est refusée
+### The home screen stays empty, or a video is refused
 
-YouTube change souvent. Mettez le moteur à jour depuis les Réglages, puis réessayez.
+YouTube changes often. Update the engine from the Settings, then try again.
 
-### « Sign in to confirm you're not a bot »
+### “Sign in to confirm you're not a bot”
 
-YouTube limite les connexions qui lui envoient beaucoup de demandes en peu de temps. Le blocage se
-lève de lui-même, en général en quelques heures : réessayez plus tard.
+YouTube limits connections that send it many requests in a short time. The block
+lifts by itself, usually within a few hours: try again later.
 
-### Image noire ou saccadée dans le lecteur
+### Black or jerky picture in the player
 
-Le lecteur dessine avec OpenGL. Mettez à jour le pilote graphique ; dans une machine virtuelle,
-activez l'accélération 3D. En dernier recours, baissez la qualité maximale en streaming dans les
-Réglages.
+The player draws with OpenGL. Update the graphics driver; in a virtual machine,
+enable 3D acceleration. As a last resort, lower the maximum streaming quality in the
+Settings.
 
-### Certaines vignettes restent grises
+### Some thumbnails stay gray
 
-Quelques vignettes de YouTube sont au format WebP. Le paquet qui les lit est installé avec Lumio,
-sauf si vous avez désactivé les paquets recommandés :
+A few YouTube thumbnails are in WebP format. The package that reads them is installed with Lumio,
+unless you have disabled recommended packages:
 
 ```bash
 sudo apt install webp-pixbuf-loader
 ```
 
-## Ce qui a été vérifié
+## What has been verified
 
-Cette version a été construite et essayée dans des conteneurs **Debian 13**, **Ubuntu 24.04** et
-**Ubuntu 26.04**, sur processeur ARM, avec un écran virtuel et un rendu logiciel. Le paquet est
-construit, installé par `apt` dans une image vierge, puis l'app est pilotée de bout en bout : installation du moteur, accueil, recherche, fiche, streaming, téléchargement vidéo et
-audio, lecture depuis la bibliothèque, sous-titres, changement de définition, vrais clics et
-vraies touches. Le script `linux/tools/verify.sh` rejoue ces essais.
+This version was built and tried in **Debian 13**, **Ubuntu 24.04** and
+**Ubuntu 26.04** containers, on an ARM processor, with a virtual display and software rendering. The package is
+built, installed by `apt` in a clean image, then the app is driven end to end: engine installation, home screen, search, detail page, streaming, video and
+audio download, playback from the library, subtitles, change of resolution, real clicks and
+real key presses. The `linux/tools/verify.sh` script replays these tests.
 
-Elle n'a **pas** été essayée sur un vrai bureau : ni sur un PC (amd64), ni sous Wayland, ni avec
-une carte graphique, une sortie son ou un gestionnaire de fenêtres (donc pas le plein écran, ni
-le choix d'un dossier dans les Réglages). La lecture AV1 n'a pas été essayée non plus. Si quelque chose cloche chez vous,
-[ouvrez un ticket](https://github.com/dgadacha/lumio/issues).
+It has **not** been tried on a real desktop: neither on a PC (amd64), nor under Wayland, nor with
+a graphics card, a sound output or a window manager (so not full screen, nor
+choosing a folder in the Settings). AV1 playback has not been tried either. If something is off on your machine,
+[open an issue](https://github.com/dgadacha/lumio/issues).
