@@ -30,7 +30,7 @@ struct Sidebar: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(collapsed ? "Déplier le menu (⌃⌘S)" : "Plier le menu (⌃⌘S)")
+                .help(collapsed ? L("Déplier le menu (⌃⌘S)") : L("Plier le menu (⌃⌘S)"))
 
                 if !collapsed {
                     Wordmark()
@@ -42,19 +42,19 @@ struct Sidebar: View {
             .padding(.bottom, 14)
 
             VStack(spacing: 3) {
-                link("Accueil", "house.fill", .home)
-                link("Mes abonnements", "person.2.fill", .subscriptions)
-                link("Catégories", "square.grid.2x2.fill", .categories)
-                link("Films et séries", "film.stack.fill", .local)
-                link("Ma bibliothèque", "books.vertical.fill", .library)
-                link("Téléchargements", "arrow.down.circle.fill", .downloads, badge: downloads.activeCount)
+                link(L("Accueil"), "house.fill", .home)
+                link(L("Mes abonnements"), "person.2.fill", .subscriptions)
+                link(L("Catégories"), "square.grid.2x2.fill", .categories)
+                link(L("Films et séries"), "film.stack.fill", .local)
+                link(L("Ma bibliothèque"), "books.vertical.fill", .library)
+                link(L("Téléchargements"), "arrow.down.circle.fill", .downloads, badge: downloads.activeCount)
             }
 
             if !subscriptions.channels.isEmpty {
                 Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
                     .padding(.horizontal, 16).padding(.vertical, 12)
                 if !collapsed {
-                    Text("CHAÎNES SUIVIES")
+                    Text(L("CHAÎNES SUIVIES"))
                         .font(.system(size: 10, weight: .heavy))
                         .kerning(1.4)
                         .foregroundStyle(Theme.faint)
@@ -78,7 +78,7 @@ struct Sidebar: View {
                                 }
                             }
                             if !subscriptions.ungrouped.isEmpty {
-                                groupHeader("Sans catégorie")
+                                groupHeader(L("Sans catégorie"))
                                 ForEach(subscriptions.ungrouped) { channelLink($0) }
                             }
                         }
@@ -91,33 +91,33 @@ struct Sidebar: View {
             Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
                 .padding(.horizontal, 16).padding(.vertical, 8)
             Button { state.queueOpen = true } label: {
-                SidebarRow(title: "File d'attente", selected: false, collapsed: collapsed, badge: queue.videos.count) {
+                SidebarRow(title: L("File d'attente"), selected: false, collapsed: collapsed, badge: queue.videos.count) {
                     Image(systemName: "text.line.first.and.arrowtriangle.forward")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(queue.videos.isEmpty ? Theme.dim : Theme.accent)
                 }
             }
             .buttonStyle(.plain)
-            .help("Vidéos à lire à la suite")
+            .help(L("Vidéos à lire à la suite"))
             Button { state.remotePanelOpen = true } label: {
-                SidebarRow(title: "Télécommande", selected: false, collapsed: collapsed, badge: 0) {
+                SidebarRow(title: L("Télécommande"), selected: false, collapsed: collapsed, badge: 0) {
                     Image(systemName: "iphone.radiowaves.left.and.right")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(remoteEnabled ? Theme.accent : Theme.dim)
                 }
             }
             .buttonStyle(.plain)
-            .help("Piloter Lumio depuis un téléphone")
+            .help(L("Piloter Lumio depuis un téléphone"))
             Button { TVMode.toggle() } label: {
-                SidebarRow(title: tvMode ? "Quitter le mode TV" : "Mode TV", selected: false, collapsed: collapsed, badge: 0) {
+                SidebarRow(title: tvMode ? L("Quitter le mode TV") : L("Mode TV"), selected: false, collapsed: collapsed, badge: 0) {
                     Image(systemName: tvMode ? "tv.fill" : "tv")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(tvMode ? Theme.accent : Theme.dim)
                 }
             }
             .buttonStyle(.plain)
-            .help(tvMode ? "Revenir à l'affichage normal (⌃⌘T)" : "Agrandir l'interface pour un téléviseur (⌃⌘T)")
-            link("Réglages", "gearshape.fill", .settings)
+            .help(tvMode ? L("Revenir à l'affichage normal (⌃⌘T)") : L("Agrandir l'interface pour un téléviseur (⌃⌘T)"))
+            link(L("Réglages"), "gearshape.fill", .settings)
                 .padding(.bottom, 14)
         }
         .frame(width: collapsed ? Self.collapsedWidth : Self.expandedWidth, alignment: .leading)
@@ -188,7 +188,7 @@ struct Sidebar: View {
         .buttonStyle(.plain)
         .help(collapsed ? channel.name : "")
         .contextMenu {
-            Button("Se désabonner de \(channel.name)") { state.toggleFollow(id: channel.id, name: channel.name) }
+            Button(L("Se désabonner de {0}", channel.name)) { state.toggleFollow(id: channel.id, name: channel.name) }
         }
     }
 }

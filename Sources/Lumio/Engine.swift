@@ -7,7 +7,7 @@ enum EngineError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missing:
-            return "Moteur de téléchargement introuvable. Installez-le depuis Réglages."
+            return L("Moteur de téléchargement introuvable. Installez-le depuis Réglages.")
         case .failed(let message):
             return message
         }
@@ -75,7 +75,7 @@ enum Engine {
 
     static func lastError(_ stderr: String) -> String {
         let lines = stderr.split(separator: "\n").map(String.init)
-        let error = lines.last { $0.hasPrefix("ERROR:") } ?? lines.last ?? "Erreur inconnue"
+        let error = lines.last { $0.hasPrefix("ERROR:") } ?? lines.last ?? L("Erreur inconnue")
         return error.replacingOccurrences(of: "ERROR: ", with: "")
     }
 
@@ -258,16 +258,16 @@ enum Engine {
     static func installOrUpdate(log: @escaping @Sendable (String) -> Void) async throws {
         let pythons = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"]
         guard let python = pythons.first(where: FileManager.default.isExecutableFile(atPath:)) else {
-            throw EngineError.failed("Python 3 est introuvable (requis pour installer le moteur).")
+            throw EngineError.failed(L("Python 3 est introuvable (requis pour installer le moteur)."))
         }
         let venvPython = Paths.engineDir.appendingPathComponent("bin/python3")
         if !FileManager.default.isExecutableFile(atPath: venvPython.path) {
-            log("Création de l'environnement…")
+            log(L("Création de l'environnement…"))
             let created = try await ProcessRunner.run(
                 URL(fileURLWithPath: python), ["-m", "venv", Paths.engineDir.path], env: environment)
             guard created.status == 0 else { throw EngineError.failed(created.err) }
         }
-        log("Téléchargement de la dernière version…")
+        log(L("Téléchargement de la dernière version…"))
         let installed = try await ProcessRunner.run(
             venvPython,
             ["-m", "pip", "install", "--upgrade", "--disable-pip-version-check", "yt-dlp[default,curl-cffi]"],
@@ -275,7 +275,7 @@ enum Engine {
             onLine: { line in if !line.isEmpty { log(String(line.prefix(90))) } }
         )
         guard installed.status == 0 else {
-            throw EngineError.failed(installed.err.split(separator: "\n").last.map(String.init) ?? "Échec de l'installation")
+            throw EngineError.failed(installed.err.split(separator: "\n").last.map(String.init) ?? L("Échec de l'installation"))
         }
     }
 }

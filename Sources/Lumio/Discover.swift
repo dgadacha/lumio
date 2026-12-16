@@ -84,7 +84,7 @@ extension AppState {
         if let data = try? JSONEncoder().encode(cache) { try? data.write(to: ideaCacheFile, options: .atomic) }
     }
 
-    static let aiNeeded = "Activez les suggestions par Claude dans Réglages → Accueil pour découvrir des chaînes."
+    static let aiNeeded = L("Activez les suggestions par Claude dans Réglages → Accueil pour découvrir des chaînes.")
 
     /// Vérifie les noms proposés auprès de YouTube, quelques-uns à la fois, en gardant l'ordre de Claude.
     private func resolve(_ ideas: [ChannelIdea], excluding excluded: Set<String>) async -> [ChannelHit] {
@@ -143,7 +143,7 @@ extension AppState {
                                                             following: subscriptions.channels.map(\.name))
             }
             let hits = await resolve(ideas, excluding: [channelID])
-            guard !hits.isEmpty else { similarErrors[channelID] = "Aucune chaîne proche n'a été trouvée."; return }
+            guard !hits.isEmpty else { similarErrors[channelID] = L("Aucune chaîne proche n'a été trouvée."); return }
             similarChannels[channelID] = hits
             writeIdeaCache { $0.similar[channelID] = .init(date: Date(), hits: hits) }
         } catch {
@@ -155,7 +155,7 @@ extension AppState {
     /// celles-ci sont rangées et le rangement fait à la main est conservé ; sinon tout est reclassé.
     func organizeSubscriptions() async {
         guard !organizing else { return }
-        guard aiEnabled, APIKeyStore.hasKey else { show(toast: "Activez les suggestions par Claude dans Réglages → Accueil pour ranger vos abonnements."); return }
+        guard aiEnabled, APIKeyStore.hasKey else { show(toast: L("Activez les suggestions par Claude dans Réglages → Accueil pour ranger vos abonnements.")); return }
         let before = subscriptions.groups
         let loose = subscriptions.ungrouped
         let partial = !before.isEmpty && !loose.isEmpty
@@ -180,11 +180,11 @@ extension AppState {
             subscriptions.setGroups(groups)
             subscriptionGroup = ""
             let count = subscriptions.groups.count
-            show(toast: partial ? "\(loose.count) chaîne\(loose.count > 1 ? "s rangées" : " rangée")" : "Abonnements rangés en \(count) catégories") { [weak self] in
+            show(toast: partial ? (loose.count > 1 ? L("{0} chaînes rangées", loose.count) : L("{0} chaîne rangée", loose.count)) : L("Abonnements rangés en {0} catégories", count)) { [weak self] in
                 self?.subscriptions.setGroups(before)
             }
         } catch {
-            show(toast: "Rangement impossible : \(error.localizedDescription)")
+            show(toast: L("Rangement impossible : {0}", error.localizedDescription))
         }
     }
 
@@ -220,7 +220,7 @@ extension AppState {
                 ideas = try await ClaudeClient.channelIdeas(similarTo: nil, following: followed.map(\.name), samples: samples)
             }
             let hits = await resolve(ideas, excluding: Set(followed.map(\.id)))
-            guard !hits.isEmpty else { discoverError = "Aucune chaîne à proposer pour l'instant."; return }
+            guard !hits.isEmpty else { discoverError = L("Aucune chaîne à proposer pour l'instant."); return }
             discoverChannels = hits
             writeIdeaCache { $0.discover = .init(date: Date(), fingerprint: fingerprint, hits: hits) }
         } catch {
@@ -274,7 +274,7 @@ struct ChannelIdeaCard: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                     if let followers = hit.followers, followers > 0 {
-                        Text(Fmt.views(followers).replacingOccurrences(of: " vues", with: " abonnés"))
+                        Text(Fmt.followers(followers))
                             .font(.system(size: 11)).foregroundStyle(Theme.dim)
                     }
                 }
@@ -282,9 +282,9 @@ struct ChannelIdeaCard: View {
             }
             .buttonStyle(.plain)
             .onHover { hover = $0 && !FocusNav.shared.pointerParked }
-            .help(hit.reason.flatMap { $0.isEmpty ? nil : $0 } ?? "Voir la chaîne \(hit.name)")
+            .help(hit.reason.flatMap { $0.isEmpty ? nil : $0 } ?? L("Voir la chaîne {0}", hit.name))
 
-            Button(following ? "Abonné" : "S'abonner") { state.toggleFollow(id: hit.id, name: hit.name) }
+            Button(following ? L("Abonné") : L("S'abonner")) { state.toggleFollow(id: hit.id, name: hit.name) }
                 .buttonStyle(.plain)
                 .font(.system(size: 11, weight: .bold))
                 .padding(.horizontal, 11).padding(.vertical, 4)

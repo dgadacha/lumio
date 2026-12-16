@@ -38,6 +38,14 @@ struct HomeRow: Codable, Identifiable, Hashable {
     var items: [VideoSummary]
     /// Pour les rangées suggérées par Claude : pourquoi elle est proposée.
     var reason: String? = nil
+    /// Vrai pour la rangée « Parce que vous avez cherché… ». Absent des caches écrits avant ce champ.
+    var searched: Bool? = nil
+
+    /// Rangée tirée d'une recherche récente, quelle que soit la langue de son titre. Pour un cache
+    /// plus ancien, sans le champ, on la reconnaît au début de son titre, en français ou en anglais.
+    var fromSearch: Bool {
+        searched ?? (title.hasPrefix("Parce que") || title.hasPrefix("Because you"))
+    }
 }
 
 enum VCodec: String, Codable, CaseIterable, Hashable {
@@ -225,10 +233,10 @@ enum AudioFormat: String, Codable, CaseIterable {
 
     var detail: String {
         switch self {
-        case .m4a: return "AAC, sans réencodage"
-        case .mp3: return "universel"
-        case .opus: return "le plus léger"
-        case .flac: return "sans perte"
+        case .m4a: return L("AAC, sans réencodage")
+        case .mp3: return L("universel")
+        case .opus: return L("le plus léger")
+        case .flac: return L("sans perte")
         }
     }
 }

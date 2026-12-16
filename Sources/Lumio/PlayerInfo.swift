@@ -52,14 +52,14 @@ struct PlayerTopInfo: View {
         let year = Fmt.year(media.uploadDate)
         if !year.isEmpty { list.append(year) }
         if model.videoHeight > 0 { list.append("\(model.videoHeight)p") }
-        if media.isStream { list.append("Streaming") } else if case .library = media.source { list.append("Hors ligne") }
+        if media.isStream { list.append(L("Streaming")) } else if case .library = media.source { list.append(L("Hors ligne")) }
         if model.rate != 1 { list.append("×\(String(format: "%g", model.rate))") }
         return list
     }
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
-            pill("chevron.left", help: "Fermer le lecteur (Échap)", action: close)
+            pill("chevron.left", help: L("Fermer le lecteur (Échap)"), action: close)
 
             if let channel = video.channel {
                 Button { openChannel() } label: {
@@ -68,7 +68,7 @@ struct PlayerTopInfo: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(channel).font(.system(size: 14.5, weight: .bold)).lineLimit(1)
                             if let followers = video.channelID.flatMap({ state.channelArt["abo-\($0)"]?.followers }) {
-                                Text(Fmt.views(followers).replacingOccurrences(of: " vues", with: " abonnés"))
+                                Text(Fmt.followers(followers))
                                     .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.7))
                             }
                         }
@@ -77,12 +77,12 @@ struct PlayerTopInfo: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(video.channelID == nil)
-                .help(video.channelID == nil ? channel : "Voir la chaîne (la vidéo continue dans le lecteur réduit)")
+                .help(video.channelID == nil ? channel : L("Voir la chaîne (la vidéo continue dans le lecteur réduit)"))
 
                 if let channelID = video.channelID {
                     let following = subscriptions.isFollowing(channelID)
                     Button { state.toggleFollow(id: channelID, name: channel); model.pokeControls() } label: {
-                        Label(following ? "Abonné" : "S'abonner", systemImage: following ? "checkmark" : "plus")
+                        Label(following ? L("Abonné") : L("S'abonner"), systemImage: following ? "checkmark" : "plus")
                             .font(.system(size: 12, weight: .bold))
                             .padding(.horizontal, 11).padding(.vertical, 6)
                             .foregroundStyle(following ? Color.white : Color.black)
@@ -110,10 +110,10 @@ struct PlayerTopInfo: View {
 
             if media.isStream {
                 let saved = watchLater.contains(video.id)
-                pill(saved ? "bookmark.fill" : "bookmark", help: saved ? "Retirer de « À regarder plus tard »" : "À regarder plus tard") {
+                pill(saved ? "bookmark.fill" : "bookmark", help: saved ? L("Retirer de « À regarder plus tard »") : L("À regarder plus tard")) {
                     state.toggleLater(video)
                 }
-                pill("arrow.down.to.line", help: "Télécharger et infos (la vidéo continue dans le lecteur réduit)") {
+                pill("arrow.down.to.line", help: L("Télécharger et infos (la vidéo continue dans le lecteur réduit)")) {
                     if model.miniAvailable { model.openMini() } else { close() }
                     state.detail = video
                 }
@@ -167,7 +167,7 @@ struct PlayerPauseInfo: View {
         let left = max(model.duration - model.time, 0)
         guard left > 1 else { return "" }
         let end = Date().addingTimeInterval(left / Double(max(model.rate, 0.25)))
-        return "Reste \(Fmt.longDuration(left)) · fin vers \(end.formatted(date: .omitted, time: .shortened))"
+        return L("Reste {0} · fin vers {1}", Fmt.longDuration(left), end.formatted(date: .omitted, time: .shortened))
     }
 
     var body: some View {
@@ -176,7 +176,7 @@ struct PlayerPauseInfo: View {
                 .allowsHitTesting(false)
 
             VStack(alignment: .leading, spacing: 12) {
-                Text("EN PAUSE")
+                Text(L("EN PAUSE"))
                     .font(.system(size: 11.5, weight: .heavy))
                     .kerning(3)
                     .foregroundStyle(Theme.accent)
@@ -227,7 +227,7 @@ struct PlayerPauseInfo: View {
                             .overlay(Image(systemName: "play.fill").font(.system(size: 18)).shadow(radius: 6))
                             .clipShape(RoundedRectangle(cornerRadius: 5))
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("À SUIVRE").font(.system(size: 10, weight: .heavy)).kerning(1.6).foregroundStyle(.white.opacity(0.65))
+                            Text(L("À SUIVRE")).font(.system(size: 10, weight: .heavy)).kerning(1.6).foregroundStyle(.white.opacity(0.65))
                             Text(next.title).font(.system(size: 13, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
                             Text(next.channel ?? "").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
                         }

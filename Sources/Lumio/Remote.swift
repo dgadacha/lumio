@@ -126,7 +126,7 @@ final class RemoteControl: ObservableObject {
             triedAnyPort = true
             listen(on: 0)
         } else {
-            failure = "La télécommande n'a pas pu démarrer (\(message))."
+            failure = L("La télécommande n'a pas pu démarrer ({0}).", message)
         }
     }
 

@@ -235,3 +235,5 @@ footer img { border-radius: 10px; }
   .btn, .card { transition: none; }
   .btn:hover, .card:hover { transform: none; }
 }
+
+.ai-shot { margin-top: 26px; }

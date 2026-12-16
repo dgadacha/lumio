@@ -31,25 +31,25 @@ struct VideoContextMenu: View {
     @ObservedObject var history: WatchHistory
 
     var body: some View {
-        Button { Task { await state.watch(video) } } label: { Label("Regarder", systemImage: "play") }
+        Button { Task { await state.watch(video) } } label: { Label(L("Regarder"), systemImage: "play") }
         Button { history.setWatched(video.id, !history.watched.contains(video.id)) } label: {
-            Label(history.watched.contains(video.id) ? "Marquer comme non vue" : "Marquer comme vue",
+            Label(history.watched.contains(video.id) ? L("Marquer comme non vue") : L("Marquer comme vue"),
                   systemImage: history.watched.contains(video.id) ? "eye.slash" : "eye")
         }
         Button { state.toggleLater(video) } label: {
-            Label(watchLater.contains(video.id) ? "Retirer de « À regarder plus tard »" : "À regarder plus tard",
+            Label(watchLater.contains(video.id) ? L("Retirer de « À regarder plus tard »") : L("À regarder plus tard"),
                   systemImage: watchLater.contains(video.id) ? "bookmark.slash" : "bookmark")
         }
-        Button { state.enqueue(video, next: true) } label: { Label("Lire juste après", systemImage: "text.line.first.and.arrowtriangle.forward") }
+        Button { state.enqueue(video, next: true) } label: { Label(L("Lire juste après"), systemImage: "text.line.first.and.arrowtriangle.forward") }
         if state.queue.contains(video.id) {
-            Button { state.dequeue(video) } label: { Label("Retirer de la file d'attente", systemImage: "text.badge.minus") }
+            Button { state.dequeue(video) } label: { Label(L("Retirer de la file d'attente"), systemImage: "text.badge.minus") }
         } else {
-            Button { state.enqueue(video) } label: { Label("Ajouter à la file d'attente", systemImage: "text.badge.plus") }
+            Button { state.enqueue(video) } label: { Label(L("Ajouter à la file d'attente"), systemImage: "text.badge.plus") }
         }
         if let channelID = video.channelID, let name = video.channel {
-            Button { state.openChannel(id: channelID, name: name) } label: { Label("Voir la chaîne \(name)", systemImage: "person.crop.rectangle.stack") }
+            Button { state.openChannel(id: channelID, name: name) } label: { Label(L("Voir la chaîne {0}", name), systemImage: "person.crop.rectangle.stack") }
             Button { state.toggleFollow(id: channelID, name: name) } label: {
-                Label(subscriptions.isFollowing(channelID) ? "Se désabonner de \(name)" : "S'abonner à \(name)",
+                Label(subscriptions.isFollowing(channelID) ? L("Se désabonner de {0}", name) : L("S'abonner à {0}", name),
                       systemImage: subscriptions.isFollowing(channelID) ? "person.badge.minus" : "person.badge.plus")
             }
         }
@@ -182,7 +182,7 @@ struct VideoCard: View {
             }
             .overlay(alignment: .topTrailing) {
                 if data.watched {
-                    Label("Vu", systemImage: "checkmark")
+                    Label(L("Vu"), systemImage: "checkmark")
                         .font(.system(size: 10.5, weight: .bold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
@@ -218,18 +218,18 @@ struct VideoCard: View {
     /// Actions rapides, visibles après un court survol : regarder, garder pour plus tard, télécharger.
     private func actions(_ video: VideoSummary) -> some View {
         HStack(spacing: 7) {
-            quick(state.streamLoading == video.id ? "hourglass" : "play.fill", "Regarder", filled: true) {
+            quick(state.streamLoading == video.id ? "hourglass" : "play.fill", L("Regarder"), filled: true) {
                 Task { await state.watch(video) }
             }
             quick(watchLater.contains(video.id) ? "bookmark.fill" : "bookmark",
-                  watchLater.contains(video.id) ? "Retirer de « À regarder plus tard »" : "À regarder plus tard") {
+                  watchLater.contains(video.id) ? L("Retirer de « À regarder plus tard »") : L("À regarder plus tard")) {
                 state.toggleLater(video)
             }
             quick(queue.contains(video.id) ? "text.badge.checkmark" : "text.badge.plus",
-                  queue.contains(video.id) ? "Retirer de la file d'attente" : "Ajouter à la file d'attente") {
+                  queue.contains(video.id) ? L("Retirer de la file d'attente") : L("Ajouter à la file d'attente")) {
                 state.toggleQueue(video)
             }
-            quick("arrow.down.to.line", "Télécharger et infos") { state.detail = video }
+            quick("arrow.down.to.line", L("Télécharger et infos")) { state.detail = video }
         }
         .padding(8)
         .transition(.opacity)
@@ -258,7 +258,7 @@ struct VideoCard: View {
                     Text(channel).underline(hover, color: Theme.dim)
                 }
                 .buttonStyle(.plain)
-                .help("Voir la chaîne")
+                .help(L("Voir la chaîne"))
                 let views = Fmt.views(video.viewCount)
                 if !views.isEmpty { Text(" · \(views)") }
             }
@@ -352,7 +352,7 @@ struct CardFactory {
             subtitle: video.subtitleLine,
             images: video.cardImages,
             duration: video.duration,
-            badge: owned == nil ? nil : "Hors ligne",
+            badge: owned == nil ? nil : L("Hors ligne"),
             progress: owned?.progress ?? state.history.entry(for: video.id)?.progress,
             watched: owned?.watched == true || state.history.watched.contains(video.id),
             play: { Task { await state.watch(video) } },
@@ -395,14 +395,14 @@ struct HomeView: View {
     /// Rangées qui ont quelque chose à montrer, dans l'ordre d'origine.
     private var available: [HomeSection] {
         var list: [HomeSection] = []
-        if !local.inProgress.isEmpty { list.append(HomeSection(id: "local-resume", title: "Reprendre vos films et séries")) }
-        if !library.continueWatching.isEmpty { list.append(HomeSection(id: "continue", title: "Reprendre la lecture")) }
-        if !watchLater.videos.isEmpty { list.append(HomeSection(id: "later", title: "À regarder plus tard")) }
-        if !subscriptions.feed.isEmpty || subscriptions.loading { list.append(HomeSection(id: "subs", title: "Abonnements")) }
-        if !history.entries.isEmpty { list.append(HomeSection(id: "history", title: "Vus récemment en streaming")) }
-        if !library.items.isEmpty { list.append(HomeSection(id: "offline", title: "Disponibles hors ligne")) }
+        if !local.inProgress.isEmpty { list.append(HomeSection(id: "local-resume", title: L("Reprendre vos films et séries"))) }
+        if !library.continueWatching.isEmpty { list.append(HomeSection(id: "continue", title: L("Reprendre la lecture"))) }
+        if !watchLater.videos.isEmpty { list.append(HomeSection(id: "later", title: L("À regarder plus tard"))) }
+        if !subscriptions.feed.isEmpty || subscriptions.loading { list.append(HomeSection(id: "subs", title: L("Abonnements"))) }
+        if !history.entries.isEmpty { list.append(HomeSection(id: "history", title: L("Vus récemment en streaming"))) }
+        if !library.items.isEmpty { list.append(HomeSection(id: "offline", title: L("Disponibles hors ligne"))) }
         if state.aiEnabled, !state.aiRows.isEmpty || state.aiBusy || state.aiError != nil {
-            list.append(HomeSection(id: "ai", title: "Suggestions de Claude"))
+            list.append(HomeSection(id: "ai", title: L("Suggestions de Claude")))
         }
         list += state.rows.map { HomeSection(id: "row:\($0.title)", title: $0.title) }
         return list
@@ -440,15 +440,15 @@ struct HomeView: View {
                 } else if state.rows.isEmpty, let error = state.homeError {
                     EmptyState(
                         symbol: "wifi.slash",
-                        title: "Catalogue indisponible",
-                        message: "\(error)\nVos vidéos téléchargées restent accessibles dans Ma bibliothèque.",
-                        actionTitle: "Réessayer"
+                        title: L("Catalogue indisponible"),
+                        message: L("{0}\nVos vidéos téléchargées restent accessibles dans Ma bibliothèque.", error),
+                        actionTitle: L("Réessayer")
                     ) { Task { await state.loadHome(force: true) } }
                 }
 
                 if !sections.isEmpty {
                     Button { state.editingHome = true } label: {
-                        Label("Personnaliser l'accueil", systemImage: "slider.horizontal.3")
+                        Label(L("Personnaliser l'accueil"), systemImage: "slider.horizontal.3")
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(Theme.dim)
                             .padding(.horizontal, 14).padding(.vertical, 8)
@@ -475,20 +475,20 @@ struct HomeView: View {
         case "local-resume":
             LocalResumeShelf()
         case "continue":
-            Shelf(title: "Reprendre la lecture", cards: library.continueWatching.map(factory.card))
+            Shelf(title: L("Reprendre la lecture"), cards: library.continueWatching.map(factory.card))
         case "later":
-            Shelf(title: "À regarder plus tard", cards: watchLater.videos.map(factory.card))
+            Shelf(title: L("À regarder plus tard"), cards: watchLater.videos.map(factory.card))
         case "subs":
             if !subscriptions.feed.isEmpty {
-                Shelf(title: "Abonnements", subtitle: "Les dernières vidéos des chaînes que vous suivez",
+                Shelf(title: L("Abonnements"), subtitle: L("Les dernières vidéos des chaînes que vous suivez"),
                       cards: subscriptions.feed.prefix(24).map(factory.card))
             } else {
                 SkeletonShelf()
             }
         case "history":
-            Shelf(title: "Vus récemment en streaming", cards: history.entries.prefix(20).map { factory.card($0.video) })
+            Shelf(title: L("Vus récemment en streaming"), cards: history.entries.prefix(20).map { factory.card($0.video) })
         case "offline":
-            Shelf(title: "Disponibles hors ligne", cards: library.items.prefix(20).map(factory.card))
+            Shelf(title: L("Disponibles hors ligne"), cards: library.items.prefix(20).map(factory.card))
         case "ai":
             ForEach(state.aiRows) { row in
                 Shelf(title: row.title, subtitle: row.reason, suggested: true, cards: row.items.map(factory.card))
@@ -496,7 +496,7 @@ struct HomeView: View {
             if state.aiBusy {
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small)
-                    Text("Claude prépare vos suggestions…").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    Text(L("Claude prépare vos suggestions…")).font(.system(size: 13)).foregroundStyle(Theme.dim)
                 }
                 .padding(.horizontal, 48)
             } else if let error = state.aiError {
@@ -521,8 +521,8 @@ struct HomeEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Personnaliser l'accueil").font(.system(size: 19, weight: .bold))
-                Text("Faites glisser une rangée pour la déplacer, cliquez sur l'œil pour la masquer.")
+                Text(L("Personnaliser l'accueil")).font(.system(size: 19, weight: .bold))
+                Text(L("Faites glisser une rangée pour la déplacer, cliquez sur l'œil pour la masquer."))
                     .font(.system(size: 12.5)).foregroundStyle(Theme.dim)
             }
             List {
@@ -539,7 +539,7 @@ struct HomeEditor: View {
                                 .frame(width: 28, height: 22).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .help(hidden ? "Afficher" : "Masquer")
+                        .help(hidden ? L("Afficher") : L("Masquer"))
                     }
                     .padding(.vertical, 3)
                 }
@@ -552,13 +552,13 @@ struct HomeEditor: View {
             .scrollContentBackground(.hidden)
             .frame(minHeight: 320)
             HStack {
-                Button("Rétablir l'ordre d'origine") {
+                Button(L("Rétablir l'ordre d'origine")) {
                     state.homeOrder = []
                     state.homeHidden = []
                     state.editingHome = false
                 }
                 Spacer()
-                Button("Terminé") { state.editingHome = false }
+                Button(L("Terminé##bouton")) { state.editingHome = false }
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -576,7 +576,7 @@ struct LocalResumeShelf: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Reprendre vos films et séries")
+            Text(L("Reprendre vos films et séries"))
                 .font(.system(size: 19, weight: .bold))
                 .padding(.horizontal, 48)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -608,7 +608,7 @@ struct HeroView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
-                    Text("À LA UNE")
+                    Text(L("À LA UNE"))
                         .font(.system(size: 11.5, weight: .heavy))
                         .kerning(3)
                         .foregroundStyle(Theme.accent)
@@ -632,14 +632,14 @@ struct HeroView: View {
                 HStack(spacing: 12) {
                     if let owned = library.item(forVideo: video.id) {
                         Button { state.play(owned) } label: {
-                            Label("Lecture", systemImage: "play.fill")
+                            Label(L("Lecture##bouton"), systemImage: "play.fill")
                         }
                         .buttonStyle(PrimaryButtonStyle())
                     } else {
                         WatchButton(video: video)
                     }
                     Button { state.detail = video } label: {
-                        Label("Télécharger et infos", systemImage: "arrow.down.to.line")
+                        Label(L("Télécharger et infos"), systemImage: "arrow.down.to.line")
                     }
                     .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.24), text: .white))
                 }
@@ -670,7 +670,7 @@ struct WatchButton: View {
                 } else {
                     Image(systemName: "play.fill")
                 }
-                Text(loading ? "Préparation…" : (resume ? "Reprendre" : "Regarder"))
+                Text(loading ? L("Préparation…") : (resume ? L("Reprendre") : L("Regarder")))
             }
         }
         .buttonStyle(PrimaryButtonStyle())
@@ -685,9 +685,9 @@ struct EngineBanner: View {
         HStack(spacing: 14) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow).font(.system(size: 20))
             VStack(alignment: .leading, spacing: 3) {
-                Text(state.engine.path == nil ? "Moteur de téléchargement absent" : "Moteur de téléchargement ancien (\(state.engine.version ?? "?"))")
+                Text(state.engine.path == nil ? L("Moteur de téléchargement absent") : L("Moteur de téléchargement ancien ({0})", state.engine.version ?? "?"))
                     .font(.system(size: 14, weight: .bold))
-                Text(state.engineBusy ? state.engineLog : "YouTube évolue souvent : sans un moteur récent, les téléchargements échouent.")
+                Text(state.engineBusy ? state.engineLog : L("YouTube évolue souvent : sans un moteur récent, les téléchargements échouent."))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.dim)
                     .lineLimit(1)
@@ -696,7 +696,7 @@ struct EngineBanner: View {
             if state.engineBusy {
                 ProgressView().controlSize(.small)
             } else {
-                Button(state.engine.path == nil ? "Installer" : "Mettre à jour") { state.updateEngine() }
+                Button(state.engine.path == nil ? L("Installer") : L("Mettre à jour")) { state.updateEngine() }
                     .buttonStyle(PrimaryButtonStyle())
             }
         }
@@ -779,21 +779,21 @@ struct SearchView: View {
     var body: some View {
         let factory = CardFactory(state: state, library: library)
         PageScaffold(
-            title: state.searchedQuery.isEmpty ? "Recherche" : "Résultats pour « \(state.searchedQuery) »",
-            subtitle: state.searching ? "" : (state.results.isEmpty ? "" : "\(state.results.count) vidéos")
+            title: state.searchedQuery.isEmpty ? L("Recherche") : L("Résultats pour « {0} »", state.searchedQuery),
+            subtitle: state.searching ? "" : (state.results.isEmpty ? "" : L("{0} vidéos", state.results.count))
         ) {
             // Ce que Claude a compris, ou le bouton pour lui confier la phrase tapée.
             if let smart = state.smartSearch {
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
-                    Text("Compris : \(smart.summary)").font(.system(size: 13, weight: .medium))
+                    Text(L("Compris : {0}", smart.summary)).font(.system(size: 13, weight: .medium))
                 }
             } else if state.aiEnabled, !state.searching, !state.searchedQuery.isEmpty, !state.searchedQuery.hasPrefix("http") {
-                IdeaButton(title: "Demander à Claude", busy: false) {
+                IdeaButton(title: L("Demander à Claude"), busy: false) {
                     state.query = state.searchedQuery
                     state.runSmartSearch()
                 }
-                .help("Laisser Claude traduire cette phrase en mots-clés et en filtres de durée et de date")
+                .help(L("Laisser Claude traduire cette phrase en mots-clés et en filtres de durée et de date"))
             }
             if let note = state.smartNote {
                 Text(note).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
@@ -801,11 +801,11 @@ struct SearchView: View {
             if state.searching {
                 SkeletonGrid()
             } else if let error = state.searchError {
-                EmptyState(symbol: "exclamationmark.magnifyingglass", title: "Recherche impossible", message: error,
-                           actionTitle: "Réessayer") { state.runSearch() }
+                EmptyState(symbol: "exclamationmark.magnifyingglass", title: L("Recherche impossible"), message: error,
+                           actionTitle: L("Réessayer")) { state.runSearch() }
             } else if state.results.isEmpty {
-                EmptyState(symbol: "magnifyingglass", title: "Aucun résultat",
-                           message: "Essayez d'autres mots-clés, ou collez le lien d'une vidéo, d'une playlist ou d'une chaîne.")
+                EmptyState(symbol: "magnifyingglass", title: L("Aucun résultat"),
+                           message: L("Essayez d'autres mots-clés, ou collez le lien d'une vidéo, d'une playlist ou d'une chaîne."))
             } else {
                 CardGrid(cards: state.results.map(factory.card))
             }
@@ -826,29 +826,29 @@ struct LibraryView: View {
 
     var body: some View {
         PageScaffold(
-            title: "Ma bibliothèque",
-            subtitle: library.items.isEmpty ? "" : "\(library.items.count) titres hors ligne · \(Fmt.bytes(library.totalSize))"
+            title: L("Ma bibliothèque"),
+            subtitle: library.items.isEmpty ? "" : L("{0} titres hors ligne · {1}", library.items.count, Fmt.bytes(library.totalSize))
         ) {
             if library.items.isEmpty {
-                EmptyState(symbol: "film.stack", title: "Rien à regarder hors ligne pour l'instant",
-                           message: "Les vidéos que vous téléchargez apparaissent ici et se lisent sans connexion.",
-                           actionTitle: "Parcourir le catalogue") { state.tab = .home }
+                EmptyState(symbol: "film.stack", title: L("Rien à regarder hors ligne pour l'instant"),
+                           message: L("Les vidéos que vous téléchargez apparaissent ici et se lisent sans connexion."),
+                           actionTitle: L("Parcourir le catalogue")) { state.tab = .home }
             } else {
                 HStack(spacing: 8) {
-                    Chip(label: "Tout", selected: filter == nil) { filter = nil }
-                    Chip(label: "Vidéos", selected: filter == .video) { filter = .video }
-                    Chip(label: "Audio", selected: filter == .audio) { filter = .audio }
+                    Chip(label: L("Tout"), selected: filter == nil) { filter = nil }
+                    Chip(label: L("Vidéos"), selected: filter == .video) { filter = .video }
+                    Chip(label: L("Audio"), selected: filter == .audio) { filter = .audio }
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 320), spacing: 14)], alignment: .leading, spacing: 26) {
                     ForEach(shown) { item in
                         VideoCard(data: CardFactory(state: state, library: library).card(item), width: nil)
                             .contextMenu {
-                                Button(item.playable ? "Lire" : "Ouvrir dans le lecteur par défaut") { state.play(item) }
-                                Button("Afficher dans le Finder") {
+                                Button(item.playable ? L("Lire") : L("Ouvrir dans le lecteur par défaut")) { state.play(item) }
+                                Button(L("Afficher dans le Finder")) {
                                     NSWorkspace.shared.activateFileViewerSelecting([item.mediaURL])
                                 }
                                 Divider()
-                                Button("Mettre à la corbeille", role: .destructive) { state.deleteFromLibrary(item) }
+                                Button(L("Mettre à la corbeille"), role: .destructive) { state.deleteFromLibrary(item) }
                             }
                     }
                 }
@@ -864,13 +864,13 @@ struct DownloadsView: View {
     @EnvironmentObject var downloads: DownloadManager
 
     var body: some View {
-        PageScaffold(title: "Téléchargements", subtitle: "Enregistrés dans \(Paths.downloads.path)") {
+        PageScaffold(title: L("Téléchargements"), subtitle: L("Enregistrés dans {0}", Paths.downloads.path)) {
             if downloads.jobs.isEmpty {
-                EmptyState(symbol: "arrow.down.circle", title: "Aucun téléchargement en cours",
-                           message: "Ouvrez la fiche d'une vidéo pour choisir le format, la résolution et les sous-titres.")
+                EmptyState(symbol: "arrow.down.circle", title: L("Aucun téléchargement en cours"),
+                           message: L("Ouvrez la fiche d'une vidéo pour choisir le format, la résolution et les sous-titres."))
             } else {
                 if downloads.jobs.contains(where: { !$0.isActive }) {
-                    Button("Effacer les téléchargements terminés") { downloads.clearFinished() }
+                    Button(L("Effacer les téléchargements terminés")) { downloads.clearFinished() }
                         .buttonStyle(.plain)
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(Theme.dim)
@@ -903,9 +903,9 @@ struct DownloadRow: View {
         switch job.state {
         case .failed(let message): return message
         case .running:
-            var parts = ["\(Int(job.fraction * 100)) %"]
+            var parts = [L("{0} %", Int(job.fraction * 100))]
             if let speed = job.speed, speed > 0 { parts.append(Fmt.bytes(Int64(speed)) + "/s") }
-            if let eta = job.eta, eta > 0 { parts.append("reste " + Fmt.longDuration(eta)) }
+            if let eta = job.eta, eta > 0 { parts.append(L("reste {0}", Fmt.longDuration(eta))) }
             return parts.joined(separator: " · ")
         default: return job.stage
         }
@@ -942,7 +942,7 @@ struct DownloadRow: View {
             if job.isActive {
                 IconButton(symbol: "xmark") { downloads.cancel(job) }
             } else if job.state == .done, let item = library.item(forVideo: job.video.id) {
-                Button { state.play(item) } label: { Label("Lire", systemImage: "play.fill") }
+                Button { state.play(item) } label: { Label(L("Lire"), systemImage: "play.fill") }
                     .buttonStyle(PrimaryButtonStyle())
             }
         }

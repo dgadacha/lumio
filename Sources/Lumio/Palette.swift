@@ -42,7 +42,7 @@ final class PaletteModel: ObservableObject {
 
     /// Sans accents ni majuscules, pour que « evasion » trouve « Évasion ».
     private static func fold(_ text: String) -> String {
-        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR"))
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Lang.locale)
     }
 
     private func refresh() {
@@ -65,13 +65,13 @@ final class PaletteModel: ObservableObject {
         var shown = found.map(\.item)
         let text = query.trimmingCharacters(in: .whitespaces)
         if !text.isEmpty {
-            shown.append(PaletteItem(id: "search", symbol: "magnifyingglass", title: "Rechercher « \(text) »", subtitle: "YouTube") {
+            shown.append(PaletteItem(id: "search", symbol: "magnifyingglass", title: L("Rechercher « {0} »", text), subtitle: "YouTube") {
                 state.query = text
                 state.runSearch()
             })
             if state.aiEnabled, !text.hasPrefix("http") {
-                shown.append(PaletteItem(id: "smart-search", symbol: "sparkles", title: "Demander à Claude « \(text) »",
-                                         subtitle: "Recherche en langage naturel") {
+                shown.append(PaletteItem(id: "smart-search", symbol: "sparkles", title: L("Demander à Claude « {0} »", text),
+                                         subtitle: L("Recherche en langage naturel")) {
                     state.query = text
                     state.runSmartSearch()
                 })
@@ -85,7 +85,7 @@ final class PaletteModel: ObservableObject {
     private func candidates(_ state: AppState) -> [PaletteItem] {
         var list: [PaletteItem] = []
         func page(_ title: String, _ symbol: String, _ tab: AppState.Tab) {
-            list.append(PaletteItem(id: "page-\(title)", symbol: symbol, title: title, subtitle: "Page") {
+            list.append(PaletteItem(id: "page-\(title)", symbol: symbol, title: title, subtitle: L("Page")) {
                 if tab == .categories { state.category = nil }
                 state.detail = nil
                 state.localSeries = nil
@@ -93,46 +93,46 @@ final class PaletteModel: ObservableObject {
                 state.tab = tab
             })
         }
-        page("Accueil", "house.fill", .home)
-        page("Mes abonnements", "person.2.fill", .subscriptions)
-        page("Catégories", "square.grid.2x2.fill", .categories)
-        page("Films et séries", "film.stack.fill", .local)
-        page("Ma bibliothèque", "books.vertical.fill", .library)
-        page("Téléchargements", "arrow.down.circle.fill", .downloads)
-        page("Réglages", "gearshape.fill", .settings)
-        list.append(PaletteItem(id: "edit-home", symbol: "slider.horizontal.3", title: "Personnaliser l'accueil", subtitle: "Action") {
+        page(L("Accueil"), "house.fill", .home)
+        page(L("Mes abonnements"), "person.2.fill", .subscriptions)
+        page(L("Catégories"), "square.grid.2x2.fill", .categories)
+        page(L("Films et séries"), "film.stack.fill", .local)
+        page(L("Ma bibliothèque"), "books.vertical.fill", .library)
+        page(L("Téléchargements"), "arrow.down.circle.fill", .downloads)
+        page(L("Réglages"), "gearshape.fill", .settings)
+        list.append(PaletteItem(id: "edit-home", symbol: "slider.horizontal.3", title: L("Personnaliser l'accueil"), subtitle: L("Action")) {
             state.tab = .home
             state.editingHome = true
         })
-        list.append(PaletteItem(id: "queue", symbol: "text.line.first.and.arrowtriangle.forward", title: "File d'attente", subtitle: "Action") {
+        list.append(PaletteItem(id: "queue", symbol: "text.line.first.and.arrowtriangle.forward", title: L("File d'attente"), subtitle: L("Action")) {
             state.queueOpen = true
         })
-        list.append(PaletteItem(id: "remote", symbol: "iphone.radiowaves.left.and.right", title: "Télécommande sur le téléphone", subtitle: "Action") {
+        list.append(PaletteItem(id: "remote", symbol: "iphone.radiowaves.left.and.right", title: L("Télécommande sur le téléphone"), subtitle: L("Action")) {
             state.remotePanelOpen = true
         })
-        list.append(PaletteItem(id: "tv-mode", symbol: "tv", title: TVMode.isOn ? "Quitter le mode TV" : "Passer en mode TV", subtitle: "Action") {
+        list.append(PaletteItem(id: "tv-mode", symbol: "tv", title: TVMode.isOn ? L("Quitter le mode TV") : L("Passer en mode TV"), subtitle: L("Action")) {
             TVMode.toggle()
         })
         for search in state.recentSearches.prefix(4) {
-            list.append(PaletteItem(id: "recent-\(search)", symbol: "clock.arrow.circlepath", title: search, subtitle: "Recherche récente") {
+            list.append(PaletteItem(id: "recent-\(search)", symbol: "clock.arrow.circlepath", title: search, subtitle: L("Recherche récente")) {
                 state.query = search
                 state.runSearch()
             })
         }
         for channel in state.subscriptions.channels {
-            list.append(PaletteItem(id: "abo-\(channel.id)", symbol: "person.crop.circle.fill", title: channel.name, subtitle: "Chaîne suivie") {
+            list.append(PaletteItem(id: "abo-\(channel.id)", symbol: "person.crop.circle.fill", title: channel.name, subtitle: L("Chaîne suivie")) {
                 state.openChannel(id: channel.id, name: channel.name)
             })
         }
         for category in Category.all {
             list.append(PaletteItem(id: "cat-\(category.id)", symbol: category.symbol, title: category.name,
-                                    subtitle: category.isChannel ? "Chaîne" : "Catégorie") {
+                                    subtitle: category.isChannel ? L("Chaîne") : L("Catégorie")) {
                 state.detail = nil
                 state.open(category)
             })
         }
         for series in state.local.catalog.series {
-            list.append(PaletteItem(id: "serie-\(series.id)", symbol: "rectangle.stack.fill", title: series.title, subtitle: "Série") {
+            list.append(PaletteItem(id: "serie-\(series.id)", symbol: "rectangle.stack.fill", title: series.title, subtitle: L("Série")) {
                 state.detail = nil
                 state.tab = .local
                 state.localMovie = nil
@@ -140,7 +140,7 @@ final class PaletteModel: ObservableObject {
             })
         }
         for movie in state.local.catalog.movies {
-            list.append(PaletteItem(id: "film-\(movie.path)", symbol: "film.fill", title: movie.title, subtitle: "Film") {
+            list.append(PaletteItem(id: "film-\(movie.path)", symbol: "film.fill", title: movie.title, subtitle: L("Film")) {
                 state.detail = nil
                 state.tab = .local
                 state.localSeries = nil
@@ -149,15 +149,15 @@ final class PaletteModel: ObservableObject {
         }
         for item in state.library.items {
             list.append(PaletteItem(id: "lib-\(item.id)", symbol: "arrow.down.circle.fill", title: item.title,
-                                    subtitle: ["Hors ligne", item.channel].compactMap { $0 }.joined(separator: " · ")) {
+                                    subtitle: [L("Hors ligne"), item.channel].compactMap { $0 }.joined(separator: " · ")) {
                 state.play(item)
             })
         }
         var seen = Set(state.library.items.map(\.videoID))
         let known: [(String, [VideoSummary])] = [
-            ("À regarder plus tard", state.watchLater.videos),
-            ("Vu récemment", state.history.entries.map(\.video)),
-            ("Abonnements", Array(state.subscriptions.feed.prefix(60))),
+            (L("À regarder plus tard"), state.watchLater.videos),
+            (L("Vu récemment"), state.history.entries.map(\.video)),
+            (L("Abonnements"), Array(state.subscriptions.feed.prefix(60))),
         ]
         for (label, videos) in known {
             for video in videos where seen.insert(video.id).inserted {
@@ -187,7 +187,7 @@ struct PaletteView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.dim).font(.system(size: 16))
-                    TextField("Aller à une page, une chaîne, un film, une vidéo…", text: $model.query)
+                    TextField(L("Aller à une page, une chaîne, un film, une vidéo…"), text: $model.query)
                         .textFieldStyle(.plain)
                         .font(.system(size: 17))
                         .focused($focused)

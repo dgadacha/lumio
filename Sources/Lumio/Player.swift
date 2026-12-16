@@ -8,6 +8,8 @@ struct PlayerSubtitle: Identifiable, Hashable {
     let label: String
     /// Fichier .vtt local, ou adresse distante pour une lecture en streaming.
     let url: URL
+    /// Vrai pour une transcription ou une traduction générée par YouTube, quel que soit le libellé affiché.
+    var automatic = false
     var id: String { url.absoluteString }
 }
 
@@ -95,7 +97,7 @@ struct PlayableMedia: Identifiable, Hashable {
         let summary = detail.summary
         id = "stream-\(summary.id)"
         video = summary
-        detailLine = [summary.channel, "Streaming"].compactMap { $0 }.joined(separator: " · ")
+        detailLine = [summary.channel, L("Streaming")].compactMap { $0 }.joined(separator: " · ")
         self.url = url
         kind = .video
         images = summary.heroImages
@@ -110,9 +112,9 @@ struct PlayableMedia: Identifiable, Hashable {
             guard let raw = track.url, let remote = URL(string: raw), seen.insert(language).inserted else { return nil }
             let label: String
             if !track.auto { label = track.name }
-            else if track.code.hasSuffix("-orig") { label = "\(Fmt.language(language)) (transcription automatique)" }
-            else { label = "\(Fmt.language(language)) (traduction automatique)" }
-            return PlayerSubtitle(code: track.code, label: label, url: remote)
+            else if track.code.hasSuffix("-orig") { label = L("{0} (transcription automatique)", Fmt.language(language)) }
+            else { label = L("{0} (traduction automatique)", Fmt.language(language)) }
+            return PlayerSubtitle(code: track.code, label: label, url: remote, automatic: track.auto)
         }
         self.startPosition = startPosition
         source = .stream
@@ -192,7 +194,7 @@ final class PlayerModel: ObservableObject {
     var askSource: PlayerSubtitle? {
         let tracks = media.subtitles
         let original = media.originalLanguage?.split(separator: "-").first.map { $0.lowercased() }
-        let manual = tracks.filter { !$0.label.contains("automatique") }
+        let manual = tracks.filter { !$0.automatic }
         if let original, let match = manual.first(where: { $0.code.lowercased().hasPrefix(original) }) { return match }
         if let original, let match = tracks.first(where: { $0.code.hasSuffix("-orig") && $0.code.lowercased().hasPrefix(original) }) { return match }
         return tracks.first { $0.code.hasSuffix("-orig") } ?? manual.first
@@ -202,7 +204,7 @@ final class PlayerModel: ObservableObject {
     @Published var askIdeas: [String] = []
     @Published var askIdeasLoading = false
     /// Exemple affiché dans le champ vide : une question de plus sur cette vidéo, quand Claude en a proposé.
-    @Published var askPlaceholder = "Posez une question sur cette vidéo"
+    @Published var askPlaceholder = L("Posez une question sur cette vidéo")
     private var askIdeasAsked = false
     private var ideasTask: Task<Void, Never>?
 
@@ -276,7 +278,7 @@ final class PlayerModel: ObservableObject {
     func submitAsk() {
         let question = askText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !askBusy else { return }
-        guard let source = askSource else { askError = "Cette vidéo n'a pas de sous-titres dans sa langue d'origine : impossible de la lire."; return }
+        guard let source = askSource else { askError = L("Cette vidéo n'a pas de sous-titres dans sa langue d'origine : impossible de la lire."); return }
         askedText = question
         askBusy = true
         askError = nil
@@ -291,13 +293,13 @@ final class PlayerModel: ObservableObject {
                 let answer = try await ClaudeClient.askVideo(title: title, transcript: script.text, question: question, duration: total)
                 guard let self, !Task.isCancelled else { return }
                 self.askAnswer = script.truncated
-                    ? VideoAnswer(text: answer.text + " (Vidéo très longue : seul le début a été lu.)", moments: answer.moments)
+                    ? VideoAnswer(text: L("{0} (Vidéo très longue : seul le début a été lu.)", answer.text), moments: answer.moments)
                     : answer
                 self.askBusy = false
             } catch {
                 guard let self, !Task.isCancelled else { return }
                 self.askBusy = false
-                self.askError = error is URLError ? "Les sous-titres n'ont pas pu être chargés : YouTube limite leur débit. Réessayez dans un instant."
+                self.askError = error is URLError ? L("Les sous-titres n'ont pas pu être chargés : YouTube limite leur débit. Réessayez dans un instant.")
                                                   : error.localizedDescription
             }
         }
@@ -372,7 +374,7 @@ final class PlayerModel: ObservableObject {
         }
         statusObserver = playerItem.observe(\.status) { [weak self] observed, _ in
             guard observed.status == .failed else { return }
-            let message = observed.error?.localizedDescription ?? "Lecture impossible"
+            let message = observed.error?.localizedDescription ?? L("Lecture impossible")
             DispatchQueue.main.async { self?.failed = message }
         }
         endObserver = NotificationCenter.default.addObserver(
@@ -563,8 +565,8 @@ final class PlayerModel: ObservableObject {
         let digits: [UInt16: Double] = [29: 0, 18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9]
         switch event.keyCode {
         case 49: togglePlay()
-        case 123: seek(by: -10); show(flash: "gobackward.10", "−10 s")
-        case 124: seek(by: 10); show(flash: "goforward.10", "+10 s")
+        case 123: seek(by: -10); show(flash: "gobackward.10", L("−10 s"))
+        case 124: seek(by: 10); show(flash: "goforward.10", L("+10 s"))
         case 126: nudgeVolume(by: 0.1)
         case 125: nudgeVolume(by: -0.1)
         case 36, 76:
@@ -579,14 +581,14 @@ final class PlayerModel: ObservableObject {
         default:
             if let tenth = digits[event.keyCode], duration > 0 {
                 seek(to: duration * tenth / 10)
-                show(flash: "arrow.right.to.line", tenth == 0 ? "Début" : "\(Int(tenth * 10)) %")
+                show(flash: "arrow.right.to.line", tenth == 0 ? L("Début") : L("{0} %", Int(tenth * 10)))
                 break
             }
             // Lettres repérées par leur caractère, pour rester au bon endroit sur tout clavier.
             switch event.charactersIgnoringModifiers?.lowercased() {
             case "k": togglePlay()
-            case "j": seek(by: -10); show(flash: "gobackward.10", "−10 s")
-            case "l": seek(by: 10); show(flash: "goforward.10", "+10 s")
+            case "j": seek(by: -10); show(flash: "gobackward.10", L("−10 s"))
+            case "l": seek(by: 10); show(flash: "goforward.10", L("+10 s"))
             case "f": toggleFullScreen()
             case "m": toggleMute()
             case "r" where skipped != nil: unskip()
@@ -625,7 +627,7 @@ final class PlayerModel: ObservableObject {
 
     private func showVolume() {
         show(flash: volume == 0 ? "speaker.slash.fill" : (volume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.2.fill"),
-             "\(Int((volume * 100).rounded())) %")
+             L("{0} %", Int((volume * 100).rounded())))
     }
 
     /// Chapitres inscrits dans le fichier (téléchargement, film) ; ceux d'un flux sont déjà connus.
@@ -638,7 +640,7 @@ final class PlayerModel: ObservableObject {
         for (index, group) in groups.enumerated() {
             let titleItem = group.items.first { $0.commonKey == .commonKeyTitle }
             let title = (try? await titleItem?.load(.stringValue)) ?? nil
-            loaded.append(Chapter(start: group.timeRange.start.seconds, title: title ?? "Chapitre \(index + 1)"))
+            loaded.append(Chapter(start: group.timeRange.start.seconds, title: title ?? L("Chapitre {0}", index + 1)))
         }
         chapters = loaded
     }
@@ -716,7 +718,7 @@ final class PlayerModel: ObservableObject {
                 self.cues = loaded
             } else {
                 self.subtitle = nil
-                self.show(notice: "Sous-titres indisponibles pour l'instant : YouTube limite leur débit.")
+                self.show(notice: L("Sous-titres indisponibles pour l'instant : YouTube limite leur débit."))
             }
         }
     }
@@ -1086,14 +1088,14 @@ struct PlayerView: View {
 
                 if let failed = model.failed {
                     if media.isStream {
-                        EmptyState(symbol: "exclamationmark.triangle", title: "Lecture en streaming impossible",
-                                   message: "\(failed)\nLe lien fourni par YouTube a peut-être expiré : rouvrez la vidéo, ou téléchargez-la.",
-                                   actionTitle: "Fermer") { close() }
+                        EmptyState(symbol: "exclamationmark.triangle", title: L("Lecture en streaming impossible"),
+                                   message: L("{0}\nLe lien fourni par YouTube a peut-être expiré : rouvrez la vidéo, ou téléchargez-la.", failed),
+                                   actionTitle: L("Fermer")) { close() }
                     } else {
-                        EmptyState(symbol: "exclamationmark.triangle", title: "Lecture impossible",
+                        EmptyState(symbol: "exclamationmark.triangle", title: L("Lecture impossible"),
                                    message: media.localPath == nil ? failed
-                                       : "\(failed)\nLe lecteur de macOS ne sait pas lire ce format vidéo.",
-                                   actionTitle: "Ouvrir dans le lecteur par défaut") {
+                                       : L("{0}\nLe lecteur de macOS ne sait pas lire ce format vidéo.", failed),
+                                   actionTitle: L("Ouvrir dans le lecteur par défaut")) {
                             NSWorkspace.shared.open(media.localPath.map(URL.init(fileURLWithPath:)) ?? media.url)
                             close()
                         }
@@ -1123,7 +1125,7 @@ struct PlayerView: View {
                         HStack(spacing: 10) {
                             Image(systemName: "forward.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.skip)
                             Text(skipped.label).font(.system(size: 13, weight: .medium))
-                            Text("Revenir").font(.system(size: 13, weight: .bold))
+                            Text(L("Revenir")).font(.system(size: 13, weight: .bold))
                             Text("⏎").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.55))
                         }
                         .foregroundStyle(.white)
@@ -1133,7 +1135,7 @@ struct PlayerView: View {
                         .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
-                    .help("Revenir au passage sauté (Entrée ou R)")
+                    .help(L("Revenir au passage sauté (Entrée ou R)"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(.trailing, 28)
                     .padding(.bottom, 96)
@@ -1154,7 +1156,7 @@ struct PlayerView: View {
                         .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
-                    .help("Passer ce passage (Entrée ou R)")
+                    .help(L("Passer ce passage (Entrée ou R)"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(.trailing, 28)
                     .padding(.bottom, 96)
@@ -1276,7 +1278,7 @@ struct PlayerView: View {
 
     private func nextCard(_ countdown: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(nextLocal != nil ? "Épisode suivant" : "Vidéo suivante") dans \(countdown) s").font(.system(size: 13.5, weight: .semibold))
+            Text(nextLocal != nil ? L("Épisode suivant dans {0} s", countdown) : L("Vidéo suivante dans {0} s", countdown)).font(.system(size: 13.5, weight: .semibold))
             if nextLocal == nil, let next = nextVideo {
                 HStack(spacing: 10) {
                     Color.clear.frame(width: 96, height: 54)
@@ -1290,9 +1292,9 @@ struct PlayerView: View {
                 .frame(width: 290, alignment: .leading)
             }
             HStack(spacing: 8) {
-                Button { model.playNextNow() } label: { Label("Lire", systemImage: "play.fill") }
+                Button { model.playNextNow() } label: { Label(L("Lire"), systemImage: "play.fill") }
                     .buttonStyle(PrimaryButtonStyle())
-                Button("Annuler") { model.cancelNext() }
+                Button(L("Annuler")) { model.cancelNext() }
                     .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.16), text: .white))
             }
         }
@@ -1353,26 +1355,26 @@ struct PlayerView: View {
                     HStack(spacing: 22) {
                         if nextLocal != nil {
                             playerButton("forward.end", size: 23) { playNext() }
-                                .help("Épisode suivant")
+                                .help(L("Épisode suivant"))
                         } else if let next = nextVideo {
                             playerButton("forward.end", size: 23) { playNext() }
-                                .help("Vidéo suivante : \(next.title)")
+                                .help(L("Vidéo suivante : {0}", next.title))
                         }
                         if currentSeries != nil {
-                            panelButton(.episodes, "rectangle.stack", help: "Épisodes")
+                            panelButton(.episodes, "rectangle.stack", help: L("Épisodes"))
                         }
-                        if media.isStream { panelButton(.quality, "dial.medium", help: "Qualité") }
+                        if media.isStream { panelButton(.quality, "dial.medium", help: L("Qualité")) }
                         if !media.subtitles.isEmpty || model.audioChoices.count > 1 {
                             panelButton(.tracks, model.subtitle == nil ? "captions.bubble" : "captions.bubble.fill",
-                                        help: "Audio et sous-titres")
+                                        help: L("Audio et sous-titres"))
                         }
-                        panelButton(.speed, "speedometer", help: "Vitesse")
+                        panelButton(.speed, "speedometer", help: L("Vitesse"))
                         if state.aiEnabled, model.askSource != nil {
-                            panelButton(.ask, "sparkles", help: "Poser une question à la vidéo")
+                            panelButton(.ask, "sparkles", help: L("Poser une question à la vidéo"))
                         }
                         if model.miniAvailable {
                             playerButton("pip.enter", size: 21) { model.toggleMini() }
-                                .help("Lecteur réduit")
+                                .help(L("Lecteur réduit"))
                         }
                         playerButton("arrow.up.left.and.arrow.down.right", size: 20) { model.toggleFullScreen() }
                     }
@@ -1447,15 +1449,15 @@ struct PlayerView: View {
     private var tracksPanel: some View {
         HStack(alignment: .top, spacing: 0) {
             if model.audioChoices.count > 1 {
-                PanelColumn(title: "Audio") {
+                PanelColumn(title: L("Audio")) {
                     ForEach(model.audioChoices) { choice in
                         PanelRow(label: choice.label, selected: model.audioChoice == choice.id) { model.select(audio: choice.id) }
                     }
                 }
             }
             if !media.subtitles.isEmpty {
-                PanelColumn(title: "Sous-titres") {
-                    PanelRow(label: "Désactivés", selected: model.subtitle == nil) { model.select(subtitle: nil) }
+                PanelColumn(title: L("Sous-titres")) {
+                    PanelRow(label: L("Désactivés"), selected: model.subtitle == nil) { model.select(subtitle: nil) }
                     ForEach(media.subtitles) { track in
                         PanelRow(label: track.label, selected: model.subtitle == track) { model.select(subtitle: track) }
                     }
@@ -1467,9 +1469,9 @@ struct PlayerView: View {
     }
 
     private var speedPanel: some View {
-        PanelColumn(title: "Vitesse") {
+        PanelColumn(title: L("Vitesse")) {
             ForEach([0.5, 0.75, 1, 1.25, 1.5, 2] as [Float], id: \.self) { value in
-                PanelRow(label: value == 1 ? "Normale" : "×\(String(format: "%g", value))", selected: model.rate == value) {
+                PanelRow(label: value == 1 ? L("Normale") : "×\(String(format: "%g", value))", selected: model.rate == value) {
                     model.set(rate: value)
                 }
             }
@@ -1477,14 +1479,14 @@ struct PlayerView: View {
     }
 
     private var qualityPanel: some View {
-        PanelColumn(title: "Qualité") {
+        PanelColumn(title: L("Qualité")) {
             ForEach([0, 1080, 720, 480, 360], id: \.self) { height in
-                PanelRow(label: height == 0 ? "Automatique" : "\(height)p au plus", selected: model.maxHeight == height) {
+                PanelRow(label: height == 0 ? L("Automatique") : L("{0}p au plus", height), selected: model.maxHeight == height) {
                     model.set(maxHeight: height)
                 }
             }
             if model.videoHeight > 0 {
-                Text("Actuellement : \(model.videoHeight)p")
+                Text(L("Actuellement : {0}p", model.videoHeight))
                     .font(.system(size: 12)).foregroundStyle(Theme.faint)
                     .padding(.horizontal, 22).padding(.top, 6)
             }
@@ -1576,7 +1578,7 @@ struct EpisodesPanel: View {
                         }
                     }
                 } else {
-                    Text("Saison \(shown)").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    Text(L("Saison {0}", shown)).font(.system(size: 13)).foregroundStyle(Theme.dim)
                 }
             }
             .padding(.horizontal, 22)
@@ -1646,7 +1648,7 @@ struct EpisodePanelRow: View {
                             .overlay(LocalThumb(path: episode.path))
                             .overlay(Color.black.opacity(0.45))
                             .overlay {
-                                Label("Lecture en cours", systemImage: "waveform")
+                                Label(L("Lecture en cours"), systemImage: "waveform")
                                     .font(.system(size: 12.5, weight: .semibold))
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 3))
@@ -1793,9 +1795,9 @@ struct MiniPlayerView: View {
     private var controls: some View {
         VStack(spacing: 0) {
             HStack {
-                button("arrow.up.left.and.arrow.down.right", size: 13, help: "Revenir au lecteur") { model.closeMini() }
+                button("arrow.up.left.and.arrow.down.right", size: 13, help: L("Revenir au lecteur")) { model.closeMini() }
                 Spacer()
-                button("xmark", size: 13, help: "Fermer la vidéo") { model.onClose() }
+                button("xmark", size: 13, help: L("Fermer la vidéo")) { model.onClose() }
             }
             .padding(.horizontal, 8)
             .padding(.top, 8)
@@ -1804,9 +1806,9 @@ struct MiniPlayerView: View {
 
             Spacer(minLength: 0)
             HStack(spacing: 18) {
-                button("gobackward.10", size: 19, help: "Reculer de 10 secondes") { model.seek(by: -10) }
-                button(model.isPlaying ? "pause.fill" : "play.fill", size: 26, help: "Lecture ou pause") { model.togglePlay() }
-                button("goforward.10", size: 19, help: "Avancer de 10 secondes") { model.seek(by: 10) }
+                button("gobackward.10", size: 19, help: L("Reculer de 10 secondes")) { model.seek(by: -10) }
+                button(model.isPlaying ? "pause.fill" : "play.fill", size: 26, help: L("Lecture ou pause")) { model.togglePlay() }
+                button("goforward.10", size: 19, help: L("Avancer de 10 secondes")) { model.seek(by: 10) }
             }
             Spacer(minLength: 0)
 

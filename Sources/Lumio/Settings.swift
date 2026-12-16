@@ -8,11 +8,11 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .playback: "Lecture"
-        case .home: "Accueil"
-        case .films: "Films et séries"
-        case .downloads: "Téléchargements"
-        case .storage: "Stockage"
+        case .playback: L("Lecture##rubrique")
+        case .home: L("Accueil")
+        case .films: L("Films et séries")
+        case .downloads: L("Téléchargements")
+        case .storage: L("Stockage")
         }
     }
 
@@ -28,11 +28,11 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .playback: "Enchaînement des vidéos, aperçus, affichage sur un téléviseur et télécommande."
-        case .home: "Ce que l'accueil met en avant, et les suggestions rédigées par Claude."
-        case .films: "Les dossiers de votre disque, leurs affiches et leurs résumés."
-        case .downloads: "Où vont les vidéos, dans quelle qualité, et le moteur qui les récupère."
-        case .storage: "La place occupée par Lumio sur ce Mac, et de quoi en libérer."
+        case .playback: L("Enchaînement des vidéos, aperçus, affichage sur un téléviseur et télécommande.")
+        case .home: L("Ce que l'accueil met en avant, et les suggestions rédigées par Claude.")
+        case .films: L("Les dossiers de votre disque, leurs affiches et leurs résumés.")
+        case .downloads: L("Où vont les vidéos, dans quelle qualité, et le moteur qui les récupère.")
+        case .storage: L("La place occupée par Lumio sur ce Mac, et de quoi en libérer.")
         }
     }
 }
@@ -62,7 +62,7 @@ struct SettingsView: View {
     private var section: SettingsSection { SettingsSection(rawValue: sectionName) ?? .playback }
 
     var body: some View {
-        PageScaffold(title: "Réglages", subtitle: section.subtitle) {
+        PageScaffold(title: L("Réglages"), subtitle: section.subtitle) {
             HStack(spacing: 8) {
                 ForEach(SettingsSection.allCases) { item in
                     SettingsTab(section: item, selected: item == section) { sectionName = item.rawValue }
@@ -89,39 +89,39 @@ struct SettingsView: View {
     // MARK: Lecture
 
     @ViewBuilder private var playback: some View {
-        SettingsGroup("Enchaînement") {
-            SettingRow(icon: "forward.end.fill", title: "Lecture automatique de la suite",
-                       detail: "À la fin d'un épisode ou d'une vidéo, la suite démarre après un compte à rebours de quelques secondes, annulable.") {
+        SettingsGroup(L("Enchaînement")) {
+            SettingRow(icon: "forward.end.fill", title: L("Lecture automatique de la suite"),
+                       detail: L("À la fin d'un épisode ou d'une vidéo, la suite démarre après un compte à rebours de quelques secondes, annulable.")) {
                 Toggle("", isOn: $autoplayNext)
             }
             RowDivider()
-            SettingRow(icon: "cursorarrow.rays", title: "Aperçu vidéo au survol des cartes",
-                       detail: "Après un court survol, la vidéo joue quelques secondes dans la vignette, sans le son. Chaque aperçu demande le flux à YouTube : désactivez-le sur une connexion lente ou limitée.") {
+            SettingRow(icon: "cursorarrow.rays", title: L("Aperçu vidéo au survol des cartes"),
+                       detail: L("Après un court survol, la vidéo joue quelques secondes dans la vignette, sans le son. Chaque aperçu demande le flux à YouTube : désactivez-le sur une connexion lente ou limitée.")) {
                 Toggle("", isOn: $hoverPreview)
             }
         }
-        SettingsGroup("Passages sautés") {
-            SettingRow(icon: "forward.fill", title: "Sauter les sponsors",
-                       detail: "Les passages sponsorisés, l'autopromotion et les rappels d'abonnement des vidéos YouTube sont passés d'office, avec un bouton pour y revenir. Ils sont signalés par la communauté SponsorBlock, qui ne peut pas savoir quelle vidéo vous regardez.") {
+        SettingsGroup(L("Passages sautés")) {
+            SettingRow(icon: "forward.fill", title: L("Sauter les sponsors"),
+                       detail: L("Les passages sponsorisés, l'autopromotion et les rappels d'abonnement des vidéos YouTube sont passés d'office, avec un bouton pour y revenir. Ils sont signalés par la communauté SponsorBlock, qui ne peut pas savoir quelle vidéo vous regardez.")) {
                 Toggle("", isOn: $skipSponsors)
             }
             RowDivider()
-            SettingRow(icon: "film", title: "Sauter aussi les intros et génériques de fin",
-                       detail: "S'applique à la prochaine vidéo lancée.") {
+            SettingRow(icon: "film", title: L("Sauter aussi les intros et génériques de fin"),
+                       detail: L("S'applique à la prochaine vidéo lancée.")) {
                 Toggle("", isOn: $skipIntros).disabled(!skipSponsors)
             }
         }
-        SettingsGroup("Depuis le canapé") {
-            SettingRow(icon: "tv.fill", title: "Mode TV",
-                       detail: "Agrandit toute l'interface et passe la fenêtre en plein écran. Les flèches, Entrée et Échap suffisent pour tout parcourir. Raccourci : ⌃⌘T.") {
+        SettingsGroup(L("Depuis le canapé")) {
+            SettingRow(icon: "tv.fill", title: L("Mode TV"),
+                       detail: L("Agrandit toute l'interface et passe la fenêtre en plein écran. Les flèches, Entrée et Échap suffisent pour tout parcourir. Raccourci : ⌃⌘T.")) {
                 Toggle("", isOn: Binding(get: { tvMode }, set: { if $0 != tvMode { TVMode.toggle() } }))
             }
             RowDivider()
-            SettingRow(icon: "iphone.radiowaves.left.and.right", title: "Télécommande sur le téléphone",
-                       detail: remoteEnabled ? "Un téléphone du même réseau peut piloter Lumio après avoir scanné le QR code."
-                           : "Une fois activée, un QR code relie votre téléphone, sans rien installer.") {
-                StatusPill(text: remoteEnabled ? "Activée" : "Éteinte", on: remoteEnabled)
-                Button(remoteEnabled ? "Afficher le QR code" : "Configurer") { state.remotePanelOpen = true }
+            SettingRow(icon: "iphone.radiowaves.left.and.right", title: L("Télécommande sur le téléphone"),
+                       detail: remoteEnabled ? L("Un téléphone du même réseau peut piloter Lumio après avoir scanné le QR code.")
+                           : L("Une fois activée, un QR code relie votre téléphone, sans rien installer.")) {
+                StatusPill(text: remoteEnabled ? L("Activée") : L("Éteinte"), on: remoteEnabled)
+                Button(remoteEnabled ? L("Afficher le QR code") : L("Configurer")) { state.remotePanelOpen = true }
             }
         }
     }
@@ -129,53 +129,53 @@ struct SettingsView: View {
     // MARK: Accueil
 
     @ViewBuilder private var home: some View {
-        SettingsGroup("Suggestions par Claude",
-                      footer: "Désactivé par défaut. Une fois activé, les titres et chaînes de votre bibliothèque et de votre historique de lecture, votre avancement, vos recherches récentes et, pour les chaînes à découvrir et le rangement des abonnements, les noms des chaînes que vous suivez et les titres de leurs vidéos récentes sont envoyés, ainsi que, quand vous les utilisez, la phrase d'une recherche confiée à Claude et les sous-titres d'une vidéo dont vous ouvrez le panneau « Demander à la vidéo ». Tout cela est envoyé à l'API d'Anthropic (modèle \(ClaudeClient.model)), facturée sur votre clé. Lumio ne rappelle l'API que si votre historique change, au plus une fois par heure. Clé à créer sur console.anthropic.com.") {
-            SettingRow(icon: "sparkles", title: "Rangées « Pour vous » sur l'accueil",
-                       detail: "Claude propose trois rangées d'après votre bibliothèque et vos recherches.") {
+        SettingsGroup(L("Suggestions par Claude"),
+                      footer: L("Désactivé par défaut. Une fois activé, les titres et chaînes de votre bibliothèque et de votre historique de lecture, votre avancement, vos recherches récentes et, pour les chaînes à découvrir et le rangement des abonnements, les noms des chaînes que vous suivez et les titres de leurs vidéos récentes sont envoyés, ainsi que, quand vous les utilisez, la phrase d'une recherche confiée à Claude et les sous-titres d'une vidéo dont vous ouvrez le panneau « Demander à la vidéo ». Tout cela est envoyé à l'API d'Anthropic (modèle {0}), facturée sur votre clé. Lumio ne rappelle l'API que si votre historique change, au plus une fois par heure. Clé à créer sur console.anthropic.com.", ClaudeClient.model)) {
+            SettingRow(icon: "sparkles", title: L("Rangées « Pour vous » sur l'accueil"),
+                       detail: L("Claude propose trois rangées d'après votre bibliothèque et vos recherches.")) {
                 Toggle("", isOn: $state.aiEnabled)
             }
             RowDivider()
-            SettingRow(icon: "key.fill", title: "Clé API Anthropic",
-                       detail: keySaved ? "Enregistrée dans le Trousseau de ce Mac." : "Aucune clé enregistrée.") {
-                StatusPill(text: keySaved ? "Enregistrée" : "Absente", on: keySaved)
+            SettingRow(icon: "key.fill", title: L("Clé API Anthropic"),
+                       detail: keySaved ? L("Enregistrée dans le Trousseau de ce Mac.") : L("Aucune clé enregistrée.")) {
+                StatusPill(text: keySaved ? L("Enregistrée") : L("Absente"), on: keySaved)
             }
             SettingBlock {
                 HStack(spacing: 8) {
-                    SecureField(keySaved ? "Remplacer la clé…" : "sk-ant-…", text: $keyDraft)
+                    SecureField(keySaved ? L("Remplacer la clé…") : "sk-ant-…", text: $keyDraft)
                         .settingsField()
-                    Button("Enregistrer") {
+                    Button(L("Enregistrer")) {
                         let key = keyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                         keySaved = APIKeyStore.save(key)
-                        keyMessage = keySaved ? "Clé enregistrée dans le Trousseau." : "Impossible d'écrire dans le Trousseau."
+                        keyMessage = keySaved ? L("Clé enregistrée dans le Trousseau.") : L("Impossible d'écrire dans le Trousseau.")
                         keyDraft = ""
                         if keySaved { Task { await state.refreshSuggestions(force: true) } }
                     }
                     .buttonStyle(SettingsButtonStyle(kind: .prominent))
                     .disabled(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if keySaved {
-                        Button("Supprimer") {
+                        Button(L("Supprimer")) {
                             APIKeyStore.delete()
                             state.clearSuggestions()
                             keySaved = APIKeyStore.hasKey
-                            keyMessage = "Clé supprimée."
+                            keyMessage = L("Clé supprimée.")
                         }
                         .buttonStyle(SettingsButtonStyle(kind: .destructive))
                     }
                 }
             }
             RowDivider()
-            SettingRow(icon: "arrow.clockwise", title: "Actualiser les suggestions",
-                       detail: state.aiBusy ? "Claude réfléchit…" : (state.aiError ?? (keyMessage.isEmpty ? "Demande de nouvelles rangées tout de suite." : keyMessage))) {
+            SettingRow(icon: "arrow.clockwise", title: L("Actualiser les suggestions"),
+                       detail: state.aiBusy ? L("Claude réfléchit…") : (state.aiError ?? (keyMessage.isEmpty ? L("Demande de nouvelles rangées tout de suite.") : keyMessage))) {
                 if state.aiBusy { ProgressView().controlSize(.small) }
-                Button("Actualiser") { Task { await state.refreshSuggestions(force: true) } }
+                Button(L("Actualiser")) { Task { await state.refreshSuggestions(force: true) } }
                     .disabled(!state.aiEnabled || !keySaved || state.aiBusy)
             }
         }
 
-        SettingsGroup("Rangées de l'accueil") {
+        SettingsGroup(L("Rangées de l'accueil")) {
             SettingBlock {
-                Text("Une rangée par ligne : Titre | recherche (ou lien de playlist ou de chaîne).")
+                Text(L("Une rangée par ligne : Titre | recherche (ou lien de playlist ou de chaîne)."))
                     .font(.system(size: 12)).foregroundStyle(Theme.dim)
                 TextEditor(text: $rowsText)
                     .font(.system(size: 12.5, design: .monospaced))
@@ -185,13 +185,13 @@ struct SettingsView: View {
                     .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.08)))
                 HStack(spacing: 8) {
-                    Button("Enregistrer et recharger") {
+                    Button(L("Enregistrer et recharger")) {
                         UserDefaults.standard.set(rowsText, forKey: "homeRows")
                         state.tab = .home
                         Task { await state.loadHome(force: true) }
                     }
                     .buttonStyle(SettingsButtonStyle(kind: .prominent))
-                    Button("Rétablir par défaut") { rowsText = AppState.defaultRows }
+                    Button(L("Rétablir par défaut")) { rowsText = AppState.defaultRows }
                 }
             }
         }
@@ -200,8 +200,8 @@ struct SettingsView: View {
     // MARK: Films et séries
 
     @ViewBuilder private var films: some View {
-        SettingsGroup("Dossiers analysés",
-                      footer: "Lumio ne fait que lire : vos fichiers ne sont ni déplacés, ni renommés, ni supprimés.") {
+        SettingsGroup(L("Dossiers analysés"),
+                      footer: L("Lumio ne fait que lire : vos fichiers ne sont ni déplacés, ni renommés, ni supprimés.")) {
             ForEach(local.folders, id: \.self) { folder in
                 HStack(spacing: 14) {
                     IconTile(symbol: "folder.fill")
@@ -212,41 +212,41 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain).foregroundStyle(Theme.faint)
                     .keyFocusable(radius: 9) { local.folders.removeAll { $0 == folder } }
-                    .help("Ne plus analyser ce dossier")
+                    .help(L("Ne plus analyser ce dossier"))
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
                 RowDivider()
             }
             SettingBlock {
                 HStack(spacing: 8) {
-                    Button("Ajouter un dossier…") { addScanFolder() }
-                    Button("Rétablir par défaut") { local.folders = LocalLibrary.defaultFolders }
+                    Button(L("Ajouter un dossier…")) { addScanFolder() }
+                    Button(L("Rétablir par défaut")) { local.folders = LocalLibrary.defaultFolders }
                     Spacer()
                     if local.scanning { ProgressView().controlSize(.small) }
-                    Button("Analyser maintenant") { Task { await local.scan() } }
+                    Button(L("Analyser maintenant")) { Task { await local.scan() } }
                         .buttonStyle(SettingsButtonStyle(kind: .prominent))
                         .disabled(local.scanning)
                 }
             }
         }
 
-        SettingsGroup("Affiches et résumés d'épisodes (TMDB)",
-                      footer: "Clé gratuite à créer sur themoviedb.org (Paramètres → API). Seuls le titre et l'année de chaque œuvre sont envoyés à TMDB. Une affiche n'est retenue que si le titre correspond exactement et que l'année concorde ; sinon la vignette tirée du fichier est conservée.\nThis product uses the TMDB API but is not endorsed or certified by TMDB.") {
-            SettingRow(icon: "photo.on.rectangle.angled", title: "Affiches, images de fond et résumés d'épisodes",
-                       detail: artwork.loading ? "Recherche des affiches…"
-                           : (artwork.error ?? "\(artwork.items.values.filter(\.found).count) œuvre(s) reconnue(s) sur \(artwork.items.count) cherchée(s)")) {
+        SettingsGroup(L("Affiches et résumés d'épisodes (TMDB)"),
+                      footer: L("Clé gratuite à créer sur themoviedb.org (Paramètres → API). Seuls le titre et l'année de chaque œuvre sont envoyés à TMDB. Une affiche n'est retenue que si le titre correspond exactement et que l'année concorde ; sinon la vignette tirée du fichier est conservée.\nThis product uses the TMDB API but is not endorsed or certified by TMDB.")) {
+            SettingRow(icon: "photo.on.rectangle.angled", title: L("Affiches, images de fond et résumés d'épisodes"),
+                       detail: artwork.loading ? L("Recherche des affiches…")
+                           : (artwork.error ?? L("{0} œuvre(s) reconnue(s) sur {1} cherchée(s)", artwork.items.values.filter(\.found).count, artwork.items.count))) {
                 Toggle("", isOn: $artwork.enabled)
             }
             RowDivider()
-            SettingRow(icon: "key.fill", title: "Clé TMDB",
-                       detail: tmdbSaved ? "Enregistrée dans le Trousseau de ce Mac." : "Aucune clé enregistrée.") {
-                StatusPill(text: tmdbSaved ? "Enregistrée" : "Absente", on: tmdbSaved)
+            SettingRow(icon: "key.fill", title: L("Clé TMDB"),
+                       detail: tmdbSaved ? L("Enregistrée dans le Trousseau de ce Mac.") : L("Aucune clé enregistrée.")) {
+                StatusPill(text: tmdbSaved ? L("Enregistrée") : L("Absente"), on: tmdbSaved)
             }
             SettingBlock {
                 HStack(spacing: 8) {
-                    SecureField(tmdbSaved ? "Remplacer la clé…" : "Clé API ou jeton d'accès TMDB", text: $tmdbDraft)
+                    SecureField(tmdbSaved ? L("Remplacer la clé…") : L("Clé API ou jeton d'accès TMDB"), text: $tmdbDraft)
                         .settingsField()
-                    Button("Enregistrer") {
+                    Button(L("Enregistrer")) {
                         tmdbSaved = TMDBKeyStore.save(tmdbDraft.trimmingCharacters(in: .whitespacesAndNewlines))
                         tmdbDraft = ""
                         if tmdbSaved { Task { await state.refreshArtwork(force: true) } }
@@ -254,7 +254,7 @@ struct SettingsView: View {
                     .buttonStyle(SettingsButtonStyle(kind: .prominent))
                     .disabled(tmdbDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if tmdbSaved {
-                        Button("Supprimer") {
+                        Button(L("Supprimer")) {
                             TMDBKeyStore.delete()
                             tmdbSaved = TMDBKeyStore.hasKey
                         }
@@ -265,30 +265,30 @@ struct SettingsView: View {
             RowDivider()
             SettingBlock {
                 HStack(spacing: 8) {
-                    Button("Chercher à nouveau") { Task { await state.refreshArtwork(force: true) } }
+                    Button(L("Chercher à nouveau")) { Task { await state.refreshArtwork(force: true) } }
                         .disabled(!tmdbSaved || artwork.loading)
-                    Button(artwork.missingOverviews > 0 ? "Récupérer les descriptions (\(artwork.missingOverviews))"
-                           : "Descriptions à jour") { Task { await artwork.fetchOverviews() } }
+                    Button(artwork.missingOverviews > 0 ? L("Récupérer les descriptions ({0})", artwork.missingOverviews)
+                           : L("Descriptions à jour")) { Task { await artwork.fetchOverviews() } }
                         .disabled(!tmdbSaved || artwork.loading || artwork.missingOverviews == 0)
                     Spacer()
-                    Button("Effacer les affiches et vos choix") { artwork.clear() }
+                    Button(L("Effacer les affiches et vos choix")) { artwork.clear() }
                         .buttonStyle(SettingsButtonStyle(kind: .destructive))
                         .disabled(artwork.items.isEmpty)
-                        .help("Efface les affiches trouvées, ainsi que les œuvres que vous avez choisies à la main.")
+                        .help(L("Efface les affiches trouvées, ainsi que les œuvres que vous avez choisies à la main."))
                 }
             }
         }
 
-        SettingsGroup("Descriptions rédigées par Claude",
-                      footer: "Utilise votre clé API Claude (rubrique Accueil). Seuls le titre, l'année et le type (film ou série) de chaque œuvre sont envoyés à l'API d'Anthropic, jamais les noms de fichiers ni les chemins. Les résumés sont écrits de mémoire par le modèle et peuvent contenir des erreurs.") {
-            SettingRow(icon: "text.quote", title: "Fiches des films et séries",
-                       detail: local.describing ? "Claude rédige les fiches…"
-                           : (local.describeError ?? "\(local.info.values.filter(\.known).count) fiche(s) en cache · chaque titre n'est demandé qu'une fois")) {
+        SettingsGroup(L("Descriptions rédigées par Claude"),
+                      footer: L("Utilise votre clé API Claude (rubrique Accueil). Seuls le titre, l'année et le type (film ou série) de chaque œuvre sont envoyés à l'API d'Anthropic, jamais les noms de fichiers ni les chemins. Les résumés sont écrits de mémoire par le modèle et peuvent contenir des erreurs.")) {
+            SettingRow(icon: "text.quote", title: L("Fiches des films et séries"),
+                       detail: local.describing ? L("Claude rédige les fiches…")
+                           : (local.describeError ?? L("{0} fiche(s) en cache · chaque titre n'est demandé qu'une fois", local.info.values.filter(\.known).count))) {
                 Toggle("", isOn: $local.describeEnabled)
             }
             RowDivider()
-            SettingRow(icon: "trash.fill", title: "Fiches en cache", detail: "Elles seront redemandées à la prochaine analyse.") {
-                Button("Effacer") { local.clearInfo() }
+            SettingRow(icon: "trash.fill", title: L("Fiches en cache"), detail: L("Elles seront redemandées à la prochaine analyse.")) {
+                Button(L("Effacer")) { local.clearInfo() }
                     .buttonStyle(SettingsButtonStyle(kind: .destructive))
                     .disabled(local.info.isEmpty)
             }
@@ -298,17 +298,17 @@ struct SettingsView: View {
     // MARK: Téléchargements
 
     @ViewBuilder private var downloads: some View {
-        SettingsGroup("Destination") {
-            SettingRow(icon: "folder.fill", title: "Dossier de destination", detail: Paths.downloads.path) {
-                Button("Choisir…") { chooseFolder() }
-                Button("Ouvrir") {
+        SettingsGroup(L("Destination")) {
+            SettingRow(icon: "folder.fill", title: L("Dossier de destination"), detail: Paths.downloads.path) {
+                Button(L("Choisir…")) { chooseFolder() }
+                Button(L("Ouvrir")) {
                     try? FileManager.default.createDirectory(at: Paths.downloads, withIntermediateDirectories: true)
                     NSWorkspace.shared.open(Paths.downloads)
                 }
             }
             RowDivider()
-            SettingRow(icon: "4k.tv.fill", title: "Résolution proposée par défaut",
-                       detail: "Celle qui est présélectionnée sur la fiche d'une vidéo.") { EmptyView() }
+            SettingRow(icon: "4k.tv.fill", title: L("Résolution proposée par défaut"),
+                       detail: L("Celle qui est présélectionnée sur la fiche d'une vidéo.")) { EmptyView() }
             HStack(spacing: 8) {
                 ForEach([2160, 1440, 1080, 720, 480], id: \.self) { height in
                     Chip(label: "\(height)p", detail: VideoDetail.heightTag(height), selected: defaultHeight == height) {
@@ -321,20 +321,20 @@ struct SettingsView: View {
             .padding(.leading, 60).padding(.trailing, 16).padding(.bottom, 14)
         }
 
-        SettingsGroup("Moteur de téléchargement",
-                      footer: "Une fois par jour, quand aucun téléchargement n'est en cours, Lumio vérifie et installe la dernière version de yt-dlp dans son dossier de données, sans toucher au reste du système. ffmpeg doit être présent (Homebrew).") {
-            SettingRow(icon: "shippingbox.fill", title: state.engine.version.map { "yt-dlp \($0)" } ?? "Non installé",
+        SettingsGroup(L("Moteur de téléchargement"),
+                      footer: L("Une fois par jour, quand aucun téléchargement n'est en cours, Lumio vérifie et installe la dernière version de yt-dlp dans son dossier de données, sans toucher au reste du système. ffmpeg doit être présent (Homebrew).")) {
+            SettingRow(icon: "shippingbox.fill", title: state.engine.version.map { "yt-dlp \($0)" } ?? L("Non installé"),
                        detail: state.engineLog.isEmpty
-                           ? (state.engine.managed ? "Copie privée gérée par Lumio" : (state.engine.path ?? "Aucun moteur trouvé"))
+                           ? (state.engine.managed ? L("Copie privée gérée par Lumio") : (state.engine.path ?? L("Aucun moteur trouvé")))
                            : state.engineLog, detailLines: 1) {
                 if state.engineBusy { ProgressView().controlSize(.small) }
-                Button(state.engine.managed ? "Mettre à jour" : "Installer la dernière version") { state.updateEngine() }
+                Button(state.engine.managed ? L("Mettre à jour") : L("Installer la dernière version")) { state.updateEngine() }
                     .disabled(state.engineBusy)
             }
             RowDivider()
-            SettingRow(icon: "clock.arrow.circlepath", title: "Mise à jour automatique",
-                       detail: state.engineLastCheck.map { "Dernière vérification : \($0.formatted(date: .abbreviated, time: .shortened))" }
-                           ?? "Aucune vérification pour l'instant") {
+            SettingRow(icon: "clock.arrow.circlepath", title: L("Mise à jour automatique"),
+                       detail: state.engineLastCheck.map { L("Dernière vérification : {0}", $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Lang.locale))) }
+                           ?? L("Aucune vérification pour l'instant")) {
                 Toggle("", isOn: $state.engineAutoUpdate)
             }
         }
@@ -344,12 +344,12 @@ struct SettingsView: View {
 
     @ViewBuilder private var storage: some View {
         StoragePanel()
-        SettingsGroup("Historique de lecture") {
+        SettingsGroup(L("Historique de lecture")) {
             SettingRow(icon: "clock.fill",
-                       title: state.history.entries.isEmpty ? "Aucune vidéo regardée en streaming"
-                           : "\(state.history.entries.count) vidéo(s) regardée(s) en streaming",
-                       detail: "Sert à reprendre la lecture là où vous vous êtes arrêté. Reste sur ce Mac.") {
-                Button("Effacer l'historique") { state.history.clear() }
+                       title: state.history.entries.isEmpty ? L("Aucune vidéo regardée en streaming")
+                           : L("{0} vidéo(s) regardée(s) en streaming", state.history.entries.count),
+                       detail: L("Sert à reprendre la lecture là où vous vous êtes arrêté. Reste sur ce Mac.")) {
+                Button(L("Effacer l'historique")) { state.history.clear() }
                     .buttonStyle(SettingsButtonStyle(kind: .destructive))
                     .disabled(state.history.entries.isEmpty)
             }
@@ -361,7 +361,7 @@ struct SettingsView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "Ajouter"
+        panel.prompt = L("Ajouter")
         if panel.runModal() == .OK {
             for url in panel.urls where !local.folders.contains(url.path) { local.folders.append(url.path) }
         }
@@ -614,18 +614,18 @@ struct StoragePanel: View {
     }
 
     private var parts: [(name: String, size: Int64, color: Color)] {
-        [("Téléchargements de Lumio", library.totalSize, Theme.accent),
-         ("Films et séries du disque", localSize, Color.white.opacity(0.55)),
-         ("Cache", cacheSize, Color.white.opacity(0.25))]
+        [(L("Téléchargements de Lumio"), library.totalSize, Theme.accent),
+         (L("Films et séries du disque"), localSize, Color.white.opacity(0.55)),
+         (L("Cache"), cacheSize, Color.white.opacity(0.25))]
     }
 
     var body: some View {
         let total = parts.reduce(Int64(0)) { $0 + $1.size }
-        SettingsGroup("Répartition") {
+        SettingsGroup(L("Répartition")) {
             SettingBlock {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(total > 0 ? Fmt.bytes(total) : "Rien pour l'instant").font(.system(size: 24, weight: .heavy))
-                    Text("au total").font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                    Text(total > 0 ? Fmt.bytes(total) : L("Rien pour l'instant")).font(.system(size: 24, weight: .heavy))
+                    Text(L("au total")).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
                 }
                 GeometryReader { proxy in
                     HStack(spacing: 2) {
@@ -646,18 +646,18 @@ struct StoragePanel: View {
                         HStack(spacing: 7) {
                             Circle().fill(part.color).frame(width: 8, height: 8)
                             Text(part.name).font(.system(size: 12)).foregroundStyle(Theme.dim)
-                            Text(part.size > 0 ? Fmt.bytes(part.size) : "Vide").font(.system(size: 12, weight: .semibold).monospacedDigit())
+                            Text(part.size > 0 ? Fmt.bytes(part.size) : L("Vide")).font(.system(size: 12, weight: .semibold).monospacedDigit())
                         }
                     }
                 }
             }
         }
 
-        SettingsGroup("Téléchargements de Lumio",
+        SettingsGroup(L("Téléchargements de Lumio"),
                       footer: library.items.isEmpty ? ""
-                          : "Une vidéo compte comme vue une fois regardée jusqu'au bout. Les suppressions vont dans la corbeille.") {
+                          : L("Une vidéo compte comme vue une fois regardée jusqu'au bout. Les suppressions vont dans la corbeille.")) {
             if library.items.isEmpty {
-                SettingRow(icon: "arrow.down.circle.fill", title: "Aucune vidéo téléchargée") { EmptyView() }
+                SettingRow(icon: "arrow.down.circle.fill", title: L("Aucune vidéo téléchargée")) { EmptyView() }
             } else {
                 ForEach(library.items.sorted { $0.size > $1.size }.prefix(6)) { item in
                     HStack(spacing: 12) {
@@ -666,25 +666,25 @@ struct StoragePanel: View {
                             .frame(width: 74, alignment: .trailing)
                         Text(item.title).font(.system(size: 13)).lineLimit(1)
                         if item.watched == true {
-                            Label("Vue", systemImage: "checkmark.circle.fill")
+                            Label(L("Vue"), systemImage: "checkmark.circle.fill")
                                 .font(.system(size: 11, weight: .semibold)).foregroundStyle(.green)
                         }
                         Spacer()
                         Button { pendingDelete = item } label: { Image(systemName: "trash") }
                             .buttonStyle(.plain).foregroundStyle(Theme.dim)
                             .keyFocusable(radius: 6) { pendingDelete = item }
-                            .help("Mettre à la corbeille")
+                            .help(L("Mettre à la corbeille"))
                     }
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1).padding(.leading, 16)
                 }
                 SettingBlock {
                     HStack {
-                        Text(library.items.count > 6 ? "Les 6 plus lourdes sur \(library.items.count)" : "\(library.items.count) vidéo(s)")
+                        Text(library.items.count > 6 ? L("Les 6 plus lourdes sur {0}", library.items.count) : L("{0} vidéo(s)", library.items.count))
                             .font(.system(size: 12)).foregroundStyle(Theme.dim)
                         Spacer()
-                        Button(watched.isEmpty ? "Aucune vidéo vue à supprimer"
-                               : "Mettre à la corbeille les \(watched.count) vidéo(s) vue(s) · \(Fmt.bytes(watchedSize))") {
+                        Button(watched.isEmpty ? L("Aucune vidéo vue à supprimer")
+                               : L("Mettre à la corbeille les {0} vidéo(s) vue(s) · {1}", watched.count, Fmt.bytes(watchedSize))) {
                             confirmWatched = true
                         }
                         .buttonStyle(SettingsButtonStyle(kind: .destructive))
@@ -694,13 +694,13 @@ struct StoragePanel: View {
             }
         }
 
-        SettingsGroup("Le reste") {
-            SettingRow(icon: "film.fill", title: "Films et séries du disque",
-                       detail: localSize > 0 ? "\(Fmt.bytes(localSize)) · en lecture seule, Lumio n'y touche pas" : "Aucun") { EmptyView() }
+        SettingsGroup(L("Le reste")) {
+            SettingRow(icon: "film.fill", title: L("Films et séries du disque"),
+                       detail: localSize > 0 ? L("{0} · en lecture seule, Lumio n'y touche pas", Fmt.bytes(localSize)) : L("Aucun")) { EmptyView() }
             RowDivider()
-            SettingRow(icon: "archivebox.fill", title: "Cache",
-                       detail: "\(cacheSize > 0 ? Fmt.bytes(cacheSize) : "Vide") · copies temporaires des MKV, vignettes, sous-titres extraits") {
-                Button("Vider le cache") {
+            SettingRow(icon: "archivebox.fill", title: L("Cache"),
+                       detail: L("{0} · copies temporaires des MKV, vignettes, sous-titres extraits", cacheSize > 0 ? Fmt.bytes(cacheSize) : L("Vide"))) {
+                Button(L("Vider le cache")) {
                     // La copie en cours de lecture est épargnée.
                     LocalTools.clearCache(keeping: state.playing?.url)
                     refreshCacheSize()
@@ -710,23 +710,23 @@ struct StoragePanel: View {
         }
         .onAppear { refreshCacheSize() }
         .confirmationDialog(
-            "Mettre à la corbeille \(watched.count) vidéo(s) vue(s), soit \(Fmt.bytes(watchedSize)) ?",
+            L("Mettre à la corbeille {0} vidéo(s) vue(s), soit {1} ?", watched.count, Fmt.bytes(watchedSize)),
             isPresented: $confirmWatched
         ) {
-            Button("Mettre à la corbeille", role: .destructive) { watched.forEach { library.remove($0) } }
+            Button(L("Mettre à la corbeille"), role: .destructive) { watched.forEach { library.remove($0) } }
         } message: {
-            Text("Seuls les téléchargements de Lumio sont concernés. Ils restent récupérables dans la corbeille.")
+            Text(L("Seuls les téléchargements de Lumio sont concernés. Ils restent récupérables dans la corbeille."))
         }
         .confirmationDialog(
-            "Mettre à la corbeille « \(pendingDelete?.title ?? "") » ?",
+            L("Mettre à la corbeille « {0} » ?", pendingDelete?.title ?? ""),
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
         ) {
-            Button("Mettre à la corbeille", role: .destructive) {
+            Button(L("Mettre à la corbeille"), role: .destructive) {
                 if let item = pendingDelete { library.remove(item) }
                 pendingDelete = nil
             }
         } message: {
-            Text("\(Fmt.bytes(pendingDelete?.size)) seront libérés une fois la corbeille vidée.")
+            Text(L("{0} seront libérés une fois la corbeille vidée.", Fmt.bytes(pendingDelete?.size)))
         }
     }
 

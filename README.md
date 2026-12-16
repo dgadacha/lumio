@@ -15,7 +15,7 @@ in the format of your choice to watch offline.
 ![yt-dlp engine](https://img.shields.io/badge/engine-yt--dlp-FA3C20)
 ![MIT license](https://img.shields.io/badge/license-MIT-1E1E22)
 
-<img src="docs/screenshots/home.jpg" alt="Lumio's home screen: featured banner and rows of videos">
+<img src="docs/screenshots/en/home.jpg" alt="Lumio's home screen: featured banner and rows of videos">
 
 **[Manual: installing and getting started with Lumio](https://dgadacha.github.io/lumio/)** (in French)
 
@@ -23,8 +23,7 @@ in the format of your choice to watch offline.
 
 **English** · [Français](README.fr.md)
 
-The interface is currently in French. Where it helps you find something in the app, this README
-gives the French label in parentheses.
+The interface is available in English and French and follows your Mac's language.
 
 ## Features
 
@@ -49,7 +48,7 @@ gives the French label in parentheses.
 
 ### Choosing the format, resolution and subtitles
 
-<img src="docs/screenshots/detail.jpg" alt="A video's detail page with its download options">
+<img src="docs/screenshots/en/detail.jpg" alt="A video's detail page with its download options">
 
 Lumio reads the formats actually offered for each video and only shows the ones that exist.
 
@@ -65,12 +64,12 @@ Lumio reads the formats actually offered for each video and only shows the ones 
 
 ### Watching, streamed or offline
 
-The **Watch** button (*Regarder*) starts playback immediately: Lumio asks YouTube for its adaptive
+The **Watch** button starts playback immediately: Lumio asks YouTube for its adaptive
 stream and hands it to the system player. Quality adapts to your connection, up to 1080p, and can be
 capped from the player. Subtitles load on demand. A downloaded video, on the other hand, plays without
 a connection and in the resolution you chose, 4K included.
 
-<img src="docs/screenshots/player.jpg" alt="The player's pause screen: title, channel, time remaining and the next video">
+<img src="docs/screenshots/en/player.jpg" alt="The player: controls, chapter markers and the subtitles panel">
 
 | Key | Action |
 |---|---|
@@ -90,7 +89,7 @@ Each action comes with brief visual feedback in the center of the picture.
 
 - **Info bar**: as soon as the pointer moves, the top of the picture shows the channel (avatar,
   subscribers, subscribe button), the title, the views, the year and the resolution being displayed,
-  with shortcuts for **Watch later** (*À regarder plus tard*) and **Download** (*Télécharger*). Clicking
+  with shortcuts for **Watch later** and **Download**. Clicking
   the channel opens its page without interrupting the video, which moves to the mini player.
 - **Pause screen**: after a moment on pause, the video introduces itself: title, channel, current
   chapter, description, time remaining and end time, and the next video one click away.
@@ -102,7 +101,7 @@ Each action comes with brief visual feedback in the center of the picture.
   If the queue is not empty, it goes first.
 - **Sponsors skipped automatically**: sponsored segments, self-promotion, subscription reminders,
   intros and end credits flagged by the community are skipped during playback, streamed or
-  offline. They are tinted green on the progress bar, and a **Go back** button (*Revenir*), or the `Return` key,
+  offline. They are tinted green on the progress bar, and a **Go back** button, or the `Return` key,
   takes you back to the segment if you wanted to see it; while it is playing, the same
   button offers to skip it. Lumio only transmits the beginning
   of a hash of the video's identifier: the service cannot know which one you are watching.
@@ -110,18 +109,18 @@ Each action comes with brief visual feedback in the center of the picture.
 
 ### Up next: the queue
 
-<img src="docs/screenshots/queue.jpg" alt="The queue panel: three videos, with buttons to reorder and remove them">
+<img src="docs/screenshots/en/queue.jpg" alt="The queue panel: three videos, with buttons to reorder and remove them">
 
 - **Adding**: the button on a video's detail page, the button that appears when you hover over a card,
   or a right-click (**Add to queue**, *Ajouter à la file d'attente*, or **Play next**, *Lire juste après*,
   to put it at the front). From the phone, the **+** button on each video does the same thing. Every
   addition can be undone.
 - **Playing in sequence**: the head of the queue takes priority over anything else that would follow,
-  the next episode included. It appears in the **Up next** card (*À suivre*) on the pause screen and
+  the next episode included. It appears in the **Up next** card on the pause screen and
   the countdown, and the “next” button in the player or on the remote starts it right away. A video
   that starts playing leaves the queue; a video YouTube no longer serves is dropped, and the next one
   takes its place.
-- **Organizing**: the **Queue** button (*File d'attente*) in the sidebar, or the palette, opens the panel:
+- **Organizing**: the **Queue** button in the sidebar, or the palette, opens the panel:
   move up, move down, remove, play a video right away, play everything or clear everything. You can
   move through it with the arrow keys, like a detail page.
 - The queue is kept from one launch to the next, on your Mac.
@@ -133,13 +132,13 @@ Each action comes with brief visual feedback in the center of the picture.
   (refreshed every fourteen days): they appear as soon as the app launches, without requesting anything again.
 - **TV mode**: for a Mac connected to a television. The whole interface (text, cards, buttons,
   player controls, subtitles) grows by a single factor, calculated from the size of the
-  screen, and the window goes full screen. Turn it on with the **TV mode** button (*Mode TV*) in the sidebar,
+  screen, and the window goes full screen. Turn it on with the **TV mode** button in the sidebar,
   `⌃⌘T`, the palette or the Settings; after that, the arrow keys, Return and Esc are all you need to get around.
 - **Featured, based on what you watch**: the video highlighted on the home screen is picked from
   your subscriptions' new releases, the suggestions drawn from your history, the channels you
   watch often and your latest search, leaving out what you have already seen and short-form
-  videos. The reason is shown next to “Featured” (*À la une*). The choice is made on this Mac, with no extra request.
-<img src="docs/screenshots/remote.jpg" width="320" alt="The remote on a phone: current video, directional pad">
+  videos. The reason is shown next to “Featured”. The choice is made on this Mac, with no extra request.
+<img src="docs/screenshots/en/remote.jpg" width="320" alt="The remote on a phone: current video, directional pad">
 
 - **Remote control on your phone**: Lumio displays a QR code (the **Remote** button, *Télécommande*, in
   the sidebar, the palette or the Settings); the phone scans it and opens a page that controls the app,
@@ -148,7 +147,7 @@ Each action comes with brief visual feedback in the center of the picture.
   Once enabled, Lumio listens on the local network (port 8642, plain HTTP): every call carries
   a secret link passed along by the QR code, only private-network addresses are served, and the
   page gives access to neither files, nor settings, nor downloads. Keep it to your home
-  network; **New link** (*Nouveau lien*) revokes the phones already paired.
+  network; **New link** revokes the phones already paired.
 - **Back and forward**: the arrows in the top bar, `⌘[` / `⌘]`, `⌘←` / `⌘→`, the side
   buttons of the mouse or a three-finger swipe take you back to the previous page, open detail page
   and scroll position included.
@@ -160,28 +159,28 @@ Each action comes with brief visual feedback in the center of the picture.
   options) and the Settings: anything you can do with the keyboard, you can do from the remote.
 - **Cards**: after a short hover, the video plays for a few seconds in the thumbnail, muted,
   and three buttons appear (watch, set aside, download). The channel name, below the
-  card, leads to its page. A **Watched** badge (*Vu*) marks videos watched to the end. The preview can be
+  card, leads to its page. A **Watched** badge marks videos watched to the end. The preview can be
   turned off in the settings.
 - **Undo**: removing a video you had set aside, unsubscribing or moving a download to the
-  Trash shows a message with **Undo** (*Annuler*).
+  Trash shows a message with **Undo**.
 
 ### Settings
 
-<img src="docs/screenshots/settings.jpg" alt="Lumio's settings, Playback section">
+<img src="docs/screenshots/en/settings.jpg" alt="Lumio's settings, Playback section">
 
-The settings (*Réglages*) are organized into five sections: **Playback** (*Lecture*: autoplay, previews,
+The settings are organized into five sections: **Playback** (*Lecture*: autoplay, previews,
 TV mode, remote), **Home** (*Accueil*: Claude's suggestions, rows), **Movies and shows** (*Films et
 séries*: scanned folders, posters, descriptions), **Downloads** (*Téléchargements*: folder, default
 resolution, engine) and **Storage** (*Stockage*: space breakdown, largest downloads, cache, history).
 
 ### Subscriptions and saved videos
 
-<img src="docs/screenshots/subscriptions.jpg" alt="My subscriptions tab: followed channels and their latest videos">
+<img src="docs/screenshots/en/subscriptions.jpg" alt="My subscriptions tab: followed channels and their latest videos">
 
 - **Subscriptions**: from a video's detail page or by right-clicking a card, subscribe to its
-  channel. The **My subscriptions** tab (*Mes abonnements*) brings together your channels (a click opens
+  channel. The **My subscriptions** tab brings together your channels (a click opens
   their page, a right-click unsubscribes) and their latest videos sorted by date, with an **Unwatched**
-  filter (*Non vues*); the home screen keeps a row of them. No YouTube account is needed: the list stays
+  filter; the home screen keeps a row of them. No YouTube account is needed: the list stays
   on your Mac.
 - **Subscription categories**: sort your channels into categories (right-click a channel →
   **Move to**, *Ranger dans*; `+` button to create one). Categories filter the tab and group the
@@ -189,7 +188,7 @@ resolution, engine) and **Storage** (*Stockage*: space breakdown, largest downlo
   Claude*) files all the uncategorized channels at once (or all of them, if there are no categories
   yet), with a button to undo.
 - **Channels to discover** (with Claude's suggestions enabled): on a channel's page, the
-  **Similar channels** button (*Chaînes similaires*) suggests related channels; the **My subscriptions**
+  **Similar channels** button suggests related channels; the **My subscriptions**
   tab suggests some based on the ones you follow. Every suggested name is checked on YouTube before
   being displayed.
 - **Watch later**: the bookmark on the detail page, or a right-click on a card, sets a video
@@ -215,10 +214,12 @@ started from the app, continues in that same small window.
 
 ### Suggestions by Claude (optional)
 
-Lumio can ask [Claude](https://www.anthropic.com/claude) for three “For you” rows (*Pour vous*): two that
+<img src="docs/screenshots/en/ask.jpg" alt="The Ask the video panel: a question, Claude's answer and the moments to jump to">
+
+Lumio can ask [Claude](https://www.anthropic.com/claude) for three “For you” rows: two that
 build on your tastes, and one discovery. Each row says why it is being suggested to you.
 
-Suggestions are **off by default**. To turn them on, open **Settings → Home → Suggestions by Claude** (*Réglages → Accueil → Suggestions par Claude*),
+Suggestions are **off by default**. To turn them on, open **Settings → Home → Suggestions by Claude**,
 paste an Anthropic API key (create one at [console.anthropic.com](https://console.anthropic.com)) and
 flip the switch.
 
@@ -228,11 +229,11 @@ flip the switch.
 - **The key** is stored in the macOS Keychain. After a rebuild, macOS may ask again for
   permission to access it, because the app's local signature changes.
 - **The cost** is billed to your key. Lumio only calls the API again if the list of your videos or your searches has changed,
-  at most once an hour, or when you click **Refresh suggestions** (*Actualiser les suggestions*).
+  at most once an hour, or when you click **Refresh suggestions**.
 - Claude suggests searches, not videos: yt-dlp then fills each row.
 - **Natural-language search**: type what you are looking for (“a documentary about space under
   30 minutes, in French”) then click the sparkle in the search field, or
-  **Ask Claude** (*Demander à Claude*) above the results. Claude turns it into keywords and duration and
+  **Ask Claude** above the results. Claude turns it into keywords and duration and
   date filters, shown above the results. Language is not a filter: it only steers the
   keywords. Only the sentence you typed is sent, and only when you ask for it.
 - **Ask the video**: during playback, the sparkle in the controls opens a field where you can ask a
@@ -249,9 +250,9 @@ flip the switch.
 
 ### Movies and shows already on your disk
 
-The **Movies and shows** tab (*Films et séries*) presents the videos you already own, organized the way
+The **Movies and shows** tab presents the videos you already own, organized the way
 a streaming service would: one page per show, its seasons, the list of episodes with thumbnail, duration and
-progress, a **Resume** button (*Reprendre*) and the next episode in the player. Each show and each
+progress, a **Resume** button and the next episode in the player. Each show and each
 movie opens in a detail page: banner, play button, synopsis, genres, seasons and episodes.
 
 - **Scanning**: Lumio goes through the Downloads and Movies folders, plus any you add in
@@ -280,10 +281,10 @@ movie opens in a detail page: banner, play button, synopsis, genres, seasons and
   turned off in the settings.
 
 - **Posters and episode summaries (TMDB)**, optional: paste a free key from
-  [themoviedb.org](https://www.themoviedb.org) into **Settings → Posters** (*Réglages → Affiches*). Only the title and the year
+  [themoviedb.org](https://www.themoviedb.org) into **Settings → Posters**. Only the title and the year
   of each movie or show are sent to TMDB. A poster is only kept if the title matches exactly
   and the year agrees; otherwise Lumio keeps the thumbnail taken from the file. If a title is not
-  found, or is misidentified, the **Choose poster** link (*Choisir l'affiche*) on its detail page opens a free search where
+  found, or is misidentified, the **Choose poster** link on its detail page opens a free search where
   you pick the right one yourself; that choice is never second-guessed afterwards. Episode summaries are
   only applied if the TMDB season covers the episode numbers present on the disk.
 
@@ -328,7 +329,7 @@ once a day, when no download is in progress, Lumio checks for and installs the l
 version. Downloads started during an update wait a few seconds.
 
 > YouTube changes often, and an engine a few months old gets rejected. Automatic updates
-> can be turned off in **Settings → Download engine** (*Réglages → Moteur de téléchargement*), where a
+> can be turned off in **Settings → Download engine**, where a
 > button also lets you force one.
 
 ### On Linux (Ubuntu and Debian)
@@ -378,6 +379,7 @@ for downloads.
 | `Models.swift` | Models, and translation of options into yt-dlp arguments |
 | `Claude.swift` | Calls to the Claude API (suggestions, movie and show descriptions) and key storage in the Keychain |
 | `Stores.swift` | Library, download queue, app state |
+| `Lang.swift` | Interface language (French or English, following the Mac) and the `L()` lookup into `Resources/en.lproj` |
 | `Categories.swift` | Category catalog (themes and channels), the tab and a category's page |
 | `Browse.swift` | Home screen, rows, search, library, downloads |
 | `Detail.swift` | A video's detail page and download options |

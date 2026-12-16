@@ -37,12 +37,12 @@ struct DetailOverlay: View {
                         if let detail {
                             optionsPanel(detail)
                         } else if let error {
-                            EmptyState(symbol: "exclamationmark.triangle", title: "Formats indisponibles", message: error,
-                                       actionTitle: "Réessayer") { Task { await load() } }
+                            EmptyState(symbol: "exclamationmark.triangle", title: L("Formats indisponibles"), message: error,
+                                       actionTitle: L("Réessayer")) { Task { await load() } }
                         } else {
                             HStack(spacing: 10) {
                                 ProgressView().controlSize(.small)
-                                Text("Analyse des formats disponibles…").foregroundStyle(Theme.dim)
+                                Text(L("Analyse des formats disponibles…")).foregroundStyle(Theme.dim)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 40)
@@ -119,17 +119,17 @@ struct DetailOverlay: View {
                 if let owned = library.item(forVideo: video.id) {
                     HStack(spacing: 12) {
                         Button { state.play(owned) } label: {
-                            Label(owned.playable ? (owned.progress != nil ? "Reprendre" : "Lecture") : "Ouvrir", systemImage: "play.fill")
+                            Label(owned.playable ? (owned.progress != nil ? L("Reprendre") : L("Lecture")) : L("Ouvrir"), systemImage: "play.fill")
                         }
                         .buttonStyle(PrimaryButtonStyle())
-                        Label("Disponible hors ligne · \(owned.quality)", systemImage: "checkmark.circle.fill")
+                        Label(L("Disponible hors ligne · {0}", owned.quality), systemImage: "checkmark.circle.fill")
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.green)
                     }
                 } else {
                     HStack(spacing: 12) {
                         WatchButton(video: detail?.summary ?? video)
-                        Text("Lecture immédiate, sans téléchargement (1080p au plus)")
+                        Text(L("Lecture immédiate, sans téléchargement (1080p au plus)"))
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(.white.opacity(0.8))
                             .shadow(color: .black.opacity(0.7), radius: 4)
@@ -147,11 +147,11 @@ struct DetailOverlay: View {
                 IconButton(symbol: watchLater.contains(video.id) ? "bookmark.fill" : "bookmark", size: 14) {
                     state.toggleLater(current)
                 }
-                .help(watchLater.contains(video.id) ? "Retirer de « À regarder plus tard »" : "À regarder plus tard")
+                .help(watchLater.contains(video.id) ? L("Retirer de « À regarder plus tard »") : L("À regarder plus tard"))
                 IconButton(symbol: queue.contains(video.id) ? "text.badge.checkmark" : "text.badge.plus", size: 14) {
                     state.toggleQueue(current)
                 }
-                .help(queue.contains(video.id) ? "Retirer de la file d'attente" : "Ajouter à la file d'attente")
+                .help(queue.contains(video.id) ? L("Retirer de la file d'attente") : L("Ajouter à la file d'attente"))
                 IconButton(symbol: "xmark", size: 14, focusable: false) { state.detail = nil }
             }
             .padding(16)
@@ -185,13 +185,13 @@ struct DetailOverlay: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .help("Voir la chaîne")
+                        .help(L("Voir la chaîne"))
                     } else {
                         Text(channel).fontWeight(.semibold)
                     }
                     if let channelID = summary.channelID {
                         let following = subscriptions.isFollowing(channelID)
-                        Button(following ? "Abonné" : "S'abonner") { state.toggleFollow(id: channelID, name: channel) }
+                        Button(following ? L("Abonné") : L("S'abonner")) { state.toggleFollow(id: channelID, name: channel) }
                             .buttonStyle(.plain)
                             .font(.system(size: 12, weight: .bold))
                             .padding(.horizontal, 10).padding(.vertical, 4)
@@ -209,7 +209,7 @@ struct DetailOverlay: View {
                     .lineSpacing(3)
                     .lineLimit(expanded ? nil : 3)
                     .textSelection(.enabled)
-                Button(expanded ? "Réduire" : "Lire la suite") { expanded.toggle() }
+                Button(expanded ? L("Réduire") : L("Lire la suite")) { expanded.toggle() }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(Theme.dim)
@@ -222,17 +222,17 @@ struct DetailOverlay: View {
     @ViewBuilder
     private func optionsPanel(_ detail: VideoDetail) -> some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("Télécharger").font(.system(size: 21, weight: .bold))
+            Text(L("Télécharger")).font(.system(size: 21, weight: .bold))
 
-            section("Type") {
+            section(L("Type")) {
                 HStack(spacing: 8) {
-                    Chip(label: "Vidéo", selected: options.kind == .video, enabled: !detail.heights.isEmpty) { options.kind = .video }
-                    Chip(label: "Audio seul", selected: options.kind == .audio) { options.kind = .audio }
+                    Chip(label: L("Vidéo"), selected: options.kind == .video, enabled: !detail.heights.isEmpty) { options.kind = .video }
+                    Chip(label: L("Audio seul"), selected: options.kind == .audio) { options.kind = .audio }
                 }
             }
 
             if options.kind == .video {
-                section("Résolution") {
+                section(L("Résolution")) {
                     FlowLayout {
                         ForEach(detail.heights, id: \.self) { height in
                             Chip(label: detail.heightLabel(height), detail: VideoDetail.heightTag(height),
@@ -245,20 +245,20 @@ struct DetailOverlay: View {
                         }
                     }
                 }
-                section("Format", note: playsInApp(options.codec)
-                        ? "Lisible dans le lecteur intégré."
-                        : "Ce codec n'est pas lu par macOS : la vidéo s'ouvrira dans votre lecteur par défaut (VLC, IINA…).") {
+                section(L("Format"), note: playsInApp(options.codec)
+                        ? L("Lisible dans le lecteur intégré.")
+                        : L("Ce codec n'est pas lu par macOS : la vidéo s'ouvrira dans votre lecteur par défaut (VLC, IINA…).")) {
                     HStack(spacing: 8) {
                         ForEach(VCodec.allCases, id: \.self) { codec in
                             Chip(label: "\(codec.label) · \(codec.container.uppercased())",
-                                 detail: codec == .h264 ? "compatible partout" : (codec == .av1 ? "plus léger" : "jusqu'à la 4K"),
+                                 detail: codec == .h264 ? L("compatible partout") : (codec == .av1 ? L("plus léger") : L("jusqu'à la 4K")),
                                  selected: options.codec == codec,
                                  enabled: detail.codecs(at: options.height).contains(codec)) { options.codec = codec }
                         }
                     }
                 }
             } else {
-                section("Format audio") {
+                section(L("Format audio")) {
                     HStack(spacing: 8) {
                         ForEach(AudioFormat.allCases, id: \.self) { format in
                             Chip(label: format.label, detail: format.detail, selected: options.audioFormat == format) {
@@ -270,9 +270,9 @@ struct DetailOverlay: View {
             }
 
             if !detail.audioLanguages.isEmpty {
-                section("Piste audio") {
+                section(L("Piste audio")) {
                     FlowLayout {
-                        Chip(label: "Originale", selected: options.audioLanguage == nil) { options.audioLanguage = nil }
+                        Chip(label: L("Originale"), selected: options.audioLanguage == nil) { options.audioLanguage = nil }
                         ForEach(detail.audioLanguages, id: \.self) { code in
                             Chip(label: Fmt.language(code), selected: options.audioLanguage == code) { options.audioLanguage = code }
                         }
@@ -282,16 +282,16 @@ struct DetailOverlay: View {
 
             subtitleSection(detail)
 
-            section("Options") {
+            section(L("Options")) {
                 VStack(alignment: .leading, spacing: 9) {
                     if options.kind == .video, !options.subtitles.isEmpty {
-                        Toggle("Intégrer aussi les sous-titres dans le fichier vidéo", isOn: $options.embedSubtitles)
+                        Toggle(L("Intégrer aussi les sous-titres dans le fichier vidéo"), isOn: $options.embedSubtitles)
                     }
-                    Toggle("Intégrer la miniature et les métadonnées", isOn: $options.embedMetadata)
+                    Toggle(L("Intégrer la miniature et les métadonnées"), isOn: $options.embedMetadata)
                     if detail.chapterCount > 0 {
-                        Toggle("Conserver les \(detail.chapterCount) chapitres", isOn: $options.embedChapters)
+                        Toggle(L("Conserver les {0} chapitres", detail.chapterCount), isOn: $options.embedChapters)
                     }
-                    Toggle("Retirer les segments sponsorisés (SponsorBlock)", isOn: $options.removeSponsors)
+                    Toggle(L("Retirer les segments sponsorisés (SponsorBlock)"), isOn: $options.removeSponsors)
                 }
                 .toggleStyle(.checkbox)
                 .font(.system(size: 13))
@@ -315,8 +315,8 @@ struct DetailOverlay: View {
             return (original + common + options.subtitles.filter(\.auto)).filter { seen.insert($0.id).inserted }
         }()
 
-        return section("Sous-titres", note: detail.subtitles.isEmpty && detail.autoSubtitles.isEmpty
-                       ? "Aucun sous-titre n'est proposé pour cette vidéo." : nil) {
+        return section(L("Sous-titres"), note: detail.subtitles.isEmpty && detail.autoSubtitles.isEmpty
+                       ? L("Aucun sous-titre n'est proposé pour cette vidéo.") : nil) {
             VStack(alignment: .leading, spacing: 12) {
                 if !detail.subtitles.isEmpty {
                     FlowLayout {
@@ -325,9 +325,9 @@ struct DetailOverlay: View {
                 }
                 if !detail.autoSubtitles.isEmpty {
                     HStack(spacing: 10) {
-                        Text("Générés automatiquement").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.dim)
+                        Text(L("Générés automatiquement")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.dim)
                         if showAllAuto || !subtitleFilter.isEmpty || detail.autoSubtitles.count > shownAuto.count {
-                            TextField("Filtrer les \(detail.autoSubtitles.count) langues", text: $subtitleFilter)
+                            TextField(L("Filtrer les {0} langues", detail.autoSubtitles.count), text: $subtitleFilter)
                                 .textFieldStyle(.plain)
                                 .font(.system(size: 12))
                                 .padding(.horizontal, 9)
@@ -335,7 +335,7 @@ struct DetailOverlay: View {
                                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
                         }
                         if detail.autoSubtitles.count > shownAuto.count || showAllAuto {
-                            Button(showAllAuto ? "Réduire" : "Toutes les langues") { showAllAuto.toggle() }
+                            Button(showAllAuto ? L("Réduire") : L("Toutes les langues")) { showAllAuto.toggle() }
                                 .buttonStyle(.plain)
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(Theme.dim)
@@ -350,7 +350,7 @@ struct DetailOverlay: View {
     }
 
     private func subtitleChip(_ track: SubTrack) -> some View {
-        Chip(label: track.name, detail: track.code.hasSuffix("-orig") ? "langue d'origine" : nil,
+        Chip(label: track.name, detail: track.code.hasSuffix("-orig") ? L("langue d'origine") : nil,
              selected: options.subtitles.contains(track)) {
             if options.subtitles.contains(track) { options.subtitles.remove(track) } else { options.subtitles.insert(track) }
         }
@@ -359,10 +359,10 @@ struct DetailOverlay: View {
     private func footer(_ detail: VideoDetail) -> some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(options.qualityLabel + (options.subtitles.isEmpty ? "" : " · \(options.subtitles.count) sous-titre(s)"))
+                Text(options.subtitles.isEmpty ? options.qualityLabel : L("{0} · {1} sous-titre(s)", options.qualityLabel, options.subtitles.count))
                     .font(.system(size: 14, weight: .bold))
                 let size = Fmt.bytes(detail.estimatedSize(options))
-                Text(size.isEmpty ? "Taille inconnue avant téléchargement" : "Environ \(size)")
+                Text(size.isEmpty ? L("Taille inconnue avant téléchargement") : L("Environ {0}", size))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.dim)
             }
@@ -373,7 +373,7 @@ struct DetailOverlay: View {
                 Button {
                     downloads.enqueue(video: video, detail: detail, options: options)
                 } label: {
-                    Label(library.item(forVideo: video.id) == nil ? "Télécharger" : "Télécharger à nouveau", systemImage: "arrow.down.to.line")
+                    Label(library.item(forVideo: video.id) == nil ? L("Télécharger") : L("Télécharger à nouveau"), systemImage: "arrow.down.to.line")
                 }
                 .buttonStyle(PrimaryButtonStyle(fill: Theme.accent, text: .white))
                 .disabled(state.engine.path == nil)
@@ -404,11 +404,11 @@ struct ActiveJobBadge: View {
     var body: some View {
         HStack(spacing: 12) {
             ProgressView(value: job.fraction).tint(Theme.accent).frame(width: 150)
-            Text(job.state == .running ? "\(Int(job.fraction * 100)) %" : job.stage)
+            Text(job.state == .running ? L("{0} %", Int(job.fraction * 100)) : job.stage)
                 .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
                 .foregroundStyle(Theme.dim)
                 .lineLimit(1)
-            Button("Voir") {
+            Button(L("Voir")) {
                 state.detail = nil
                 state.tab = .downloads
             }

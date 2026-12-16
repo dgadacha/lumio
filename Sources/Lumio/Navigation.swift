@@ -679,7 +679,7 @@ extension AppState {
     func toggleLater(_ video: VideoSummary) {
         if let index = watchLater.videos.firstIndex(where: { $0.id == video.id }) {
             watchLater.remove(video.id)
-            show(toast: "Retirée de « À regarder plus tard »") { [weak self] in self?.watchLater.insert(video, at: index) }
+            show(toast: L("Retirée de « À regarder plus tard »")) { [weak self] in self?.watchLater.insert(video, at: index) }
         } else {
             watchLater.toggle(video)
         }
@@ -690,7 +690,7 @@ extension AppState {
         let wasFollowing = subscriptions.isFollowing(id)
         subscriptions.toggle(id: id, name: name)
         if wasFollowing {
-            show(toast: "Désabonné de \(name)") { [weak self] in
+            show(toast: L("Désabonné de {0}", name)) { [weak self] in
                 guard let self, !self.subscriptions.isFollowing(id) else { return }
                 self.subscriptions.toggle(id: id, name: name)
             }
@@ -700,7 +700,7 @@ extension AppState {
     /// Met un téléchargement à la corbeille ; l'annulation le remet à sa place.
     func deleteFromLibrary(_ item: LibraryItem) {
         guard let removed = library.remove(item) else { return }
-        show(toast: "« \(item.title) » mis à la corbeille") { [weak self] in self?.library.restore(removed) }
+        show(toast: L("« {0} » mis à la corbeille", item.title)) { [weak self] in self?.library.restore(removed) }
     }
 
     func openPalette() {
@@ -722,7 +722,7 @@ struct ToastView: View {
         HStack(spacing: 14) {
             Text(toast.message).font(.system(size: 13, weight: .semibold)).lineLimit(1)
             if let undo = toast.undo {
-                Button("Annuler") {
+                Button(L("Annuler##défaire")) {
                     undo()
                     state.toast = nil
                 }

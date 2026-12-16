@@ -62,19 +62,32 @@ enum Fmt {
         guard let seconds, seconds.isFinite, seconds > 0 else { return "" }
         let s = Int(seconds.rounded())
         let h = s / 3600, m = (s % 3600) / 60
-        if h > 0 { return m > 0 ? "\(h) h \(m) min" : "\(h) h" }
-        return m > 0 ? "\(m) min" : "\(s) s"
+        if h > 0 { return m > 0 ? L("{0} h {1} min", h, m) : L("{0} h", h) }
+        return m > 0 ? L("{0} min", m) : L("{0} s", s)
     }
 
     static func views(_ count: Int?) -> String {
         guard let count else { return "" }
+        return L("{0} vues", compact(count))
+    }
+
+    /// Nombre d'abonnés d'une chaîne : « 1,2 M abonnés ».
+    static func followers(_ count: Int?) -> String {
+        guard let count else { return "" }
+        return L("{0} abonnés", compact(count))
+    }
+
+    /// Grand nombre abrégé à la manière de la langue en cours : « 1,2 M » ou « 1.2M ».
+    private static func compact(_ count: Int) -> String {
         let n = Double(count)
+        let french = Lang.isFrench
         let text: String
-        if n >= 1_000_000_000 { text = String(format: "%.1f Md", n / 1_000_000_000) }
-        else if n >= 1_000_000 { text = String(format: "%.1f M", n / 1_000_000) }
-        else if n >= 1_000 { text = String(format: "%.0f k", n / 1_000) }
+        if n >= 1_000_000_000 { text = String(format: french ? "%.1f Md" : "%.1fB", n / 1_000_000_000) }
+        else if n >= 1_000_000 { text = String(format: french ? "%.1f M" : "%.1fM", n / 1_000_000) }
+        else if n >= 1_000 { text = String(format: french ? "%.0f k" : "%.0fK", n / 1_000) }
         else { text = "\(count)" }
-        return text.replacingOccurrences(of: ".0", with: "").replacingOccurrences(of: ".", with: ",") + " vues"
+        let short = text.replacingOccurrences(of: ".0", with: "")
+        return french ? short.replacingOccurrences(of: ".", with: ",") : short
     }
 
     static func bytes(_ count: Int64?) -> String {
@@ -84,7 +97,7 @@ enum Fmt {
 
     static func language(_ code: String) -> String {
         let clean = code.replacingOccurrences(of: "-orig", with: "")
-        let name = Locale(identifier: "fr_FR").localizedString(forIdentifier: clean) ?? clean
+        let name = Lang.locale.localizedString(forIdentifier: clean) ?? clean
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 

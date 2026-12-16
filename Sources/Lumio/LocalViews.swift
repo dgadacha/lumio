@@ -10,19 +10,19 @@ struct LocalLibraryView: View {
     @EnvironmentObject var artwork: ArtworkLibrary
 
     private var subtitle: String {
-        if local.scanning { return "Analyse des dossiers en cours…" }
+        if local.scanning { return L("Analyse des dossiers en cours…") }
         var parts: [String] = []
-        if !local.catalog.series.isEmpty { parts.append("\(local.catalog.series.count) série(s)") }
-        if !local.catalog.movies.isEmpty { parts.append("\(local.catalog.movies.count) film(s)") }
-        if let date = local.lastScan { parts.append("analysé \(date.formatted(.relative(presentation: .named)))") }
+        if !local.catalog.series.isEmpty { parts.append(L("{0} série(s)", local.catalog.series.count)) }
+        if !local.catalog.movies.isEmpty { parts.append(L("{0} film(s)", local.catalog.movies.count)) }
+        if let date = local.lastScan { parts.append(L("analysé {0}", date.formatted(Date.RelativeFormatStyle(presentation: .named).locale(Lang.locale)))) }
         return parts.joined(separator: " · ")
     }
 
     var body: some View {
-        PageScaffold(title: "Films et séries", subtitle: subtitle) {
+        PageScaffold(title: L("Films et séries"), subtitle: subtitle) {
             HStack(spacing: 10) {
                 Button { Task { await local.scan() } } label: {
-                    Label(local.scanning ? "Analyse…" : "Analyser les dossiers", systemImage: "arrow.clockwise")
+                    Label(local.scanning ? L("Analyse…") : L("Analyser les dossiers"), systemImage: "arrow.clockwise")
                 }
                 .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.14), text: .white))
                 .disabled(local.scanning)
@@ -37,14 +37,14 @@ struct LocalLibraryView: View {
                 if !local.scanning {
                     EmptyState(
                         symbol: "externaldrive",
-                        title: local.lastScan == nil ? "Vos films et séries, rangés tout seuls" : "Aucun film ni série trouvé",
-                        message: "Lumio parcourt les dossiers choisis, repère les épisodes d'après leur nom (S01E02, « Saison 1 »…) et les regroupe par série et par saison. Vos fichiers ne sont ni déplacés ni modifiés.",
-                        actionTitle: "Analyser maintenant") { Task { await local.scan() } }
+                        title: local.lastScan == nil ? L("Vos films et séries, rangés tout seuls") : L("Aucun film ni série trouvé"),
+                        message: L("Lumio parcourt les dossiers choisis, repère les épisodes d'après leur nom (S01E02, « Saison 1 »…) et les regroupe par série et par saison. Vos fichiers ne sont ni déplacés ni modifiés."),
+                        actionTitle: L("Analyser maintenant")) { Task { await local.scan() } }
                 }
             } else {
                 let resume = local.inProgress
                 if !resume.isEmpty {
-                    section("Reprendre") {
+                    section(L("Reprendre")) {
                         ForEach(resume.prefix(8), id: \.path) { row in
                             LocalCard(path: row.path, title: row.title, subtitle: row.detail, progress: row.position.progress,
                                       symbol: "play.circle.fill") { Task { await state.playLocal(path: row.path) } }
@@ -52,20 +52,20 @@ struct LocalLibraryView: View {
                     }
                 }
                 if !local.catalog.series.isEmpty {
-                    section("Séries") {
+                    section(L("Séries")) {
                         ForEach(local.catalog.series) { series in
                             let count = series.episodes.count
                             let seasons = series.seasons.count
                             LocalCard(path: series.episodes.first?.path ?? "", title: series.title,
-                                      subtitle: [series.year.map(String.init), seasons > 1 ? "\(seasons) saisons" : nil,
-                                                 "\(count) épisode\(count > 1 ? "s" : "")"].compactMap { $0 }.joined(separator: " · "),
+                                      subtitle: [series.year.map(String.init), seasons > 1 ? L("{0} saisons", seasons) : nil,
+                                                 count > 1 ? L("{0} épisodes", count) : L("{0} épisode", count)].compactMap { $0 }.joined(separator: " · "),
                                       preferCover: true, symbol: "rectangle.stack.fill",
                                       artURLs: artwork.artwork(for: series)?.cardURLs ?? []) { state.localSeries = series }
                         }
                     }
                 }
                 if !local.catalog.movies.isEmpty {
-                    section("Films") {
+                    section(L("Films")) {
                         ForEach(local.catalog.movies) { movie in
                             LocalCard(path: movie.path, title: movie.title,
                                       subtitle: [movie.year.map(String.init), Fmt.bytes(movie.size)].compactMap { $0 }.joined(separator: " · "),
@@ -91,13 +91,13 @@ struct LocalLibraryView: View {
         HStack(spacing: 12) {
             Image(systemName: "lock.fill").foregroundStyle(.yellow)
             VStack(alignment: .leading, spacing: 3) {
-                Text("macOS a refusé l'accès à : \(local.denied.map { URL(fileURLWithPath: $0).lastPathComponent }.joined(separator: ", "))")
+                Text(L("macOS a refusé l'accès à : {0}", local.denied.map { URL(fileURLWithPath: $0).lastPathComponent }.joined(separator: ", ")))
                     .font(.system(size: 13.5, weight: .bold))
-                Text("Autorisez Lumio dans Réglages Système → Confidentialité et sécurité → Fichiers et dossiers, puis relancez l'analyse.")
+                Text(L("Autorisez Lumio dans Réglages Système → Confidentialité et sécurité → Fichiers et dossiers, puis relancez l'analyse."))
                     .font(.system(size: 12.5)).foregroundStyle(Theme.dim)
             }
             Spacer()
-            Button("Ouvrir les réglages") {
+            Button(L("Ouvrir les réglages")) {
                 if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") {
                     NSWorkspace.shared.open(url)
                 }
@@ -182,7 +182,7 @@ struct LocalCard: View {
         .animation(.spring(response: 0.28, dampingFraction: 0.78), value: hover)
         .onHover { hover = $0 && !FocusNav.shared.pointerParked }
         .contextMenu {
-            Button("Afficher dans le Finder") {
+            Button(L("Afficher dans le Finder")) {
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
             }
         }
@@ -343,7 +343,7 @@ struct LocalDetailOverlay: View {
             if let next = local.nextUp(in: series) {
                 let started = series.episodes.contains { local.position(for: $0.path) != nil }
                 HStack(spacing: 12) {
-                    mainButton(path: next.path, label: started ? "Reprendre S\(next.season) : É\(next.number)" : "Lecture")
+                    mainButton(path: next.path, label: started ? L("Reprendre S{0} : É{1}", next.season, next.number) : L("Lecture##bouton"))
                     if started {
                         Text(next.label).font(.system(size: 13.5, weight: .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                     }
@@ -351,7 +351,7 @@ struct LocalDetailOverlay: View {
             }
         case .movie(let movie):
             let resume = local.position(for: movie.path).map { $0.progress != nil && !$0.finished } ?? false
-            mainButton(path: movie.path, label: resume ? "Reprendre" : "Lecture")
+            mainButton(path: movie.path, label: resume ? L("Reprendre") : L("Lecture##bouton"))
         }
     }
 
@@ -386,25 +386,25 @@ struct LocalDetailOverlay: View {
 
             VStack(alignment: .leading, spacing: 9) {
                 if let genres = info?.genres, !genres.isEmpty {
-                    sideLine("Genres", genres.joined(separator: ", "))
+                    sideLine(L("Genres"), genres.joined(separator: ", "))
                 }
                 if let original = info?.originalTitle {
-                    sideLine("Titre original", original)
+                    sideLine(L("Titre original"), original)
                 }
                 if !audioLanguages.isEmpty {
-                    sideLine("Audio", audioLanguages.joined(separator: ", "))
+                    sideLine(L("Audio"), audioLanguages.joined(separator: ", "))
                 }
-                sideLine("Taille", Fmt.bytes(totalSize))
+                sideLine(L("Taille"), Fmt.bytes(totalSize))
                 if let poster = art?.posterURL {
                     // Rien ne s'affiche tant que l'affiche n'est pas chargée : pas de cadre vide hors connexion.
                     OptionalRemoteImage(url: poster, size: CGSize(width: 130, height: 195)) {
-                        Text("Images : TMDB").font(.system(size: 10.5)).foregroundStyle(Theme.faint)
+                        Text(L("Images : TMDB")).font(.system(size: 10.5)).foregroundStyle(Theme.faint)
                     }
                     .padding(.top, 6)
                 }
                 // Choix manuel : pour une œuvre non trouvée, ou reconnue à tort.
                 if artwork.enabled, TMDBKeyStore.hasKey {
-                    Button(picking ? "Fermer le choix" : (art == nil ? "Choisir l'affiche…" : "Changer d'affiche…")) { picking.toggle() }
+                    Button(picking ? L("Fermer le choix") : (art == nil ? L("Choisir l'affiche…") : L("Changer d'affiche…"))) { picking.toggle() }
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(.white.opacity(0.85))
@@ -426,7 +426,7 @@ struct LocalDetailOverlay: View {
         switch item {
         case .series(let series):
             let seasons = series.seasons.count
-            return [seasons > 1 ? "\(seasons) saisons" : "1 saison", "\(series.episodes.count) épisodes"]
+            return [seasons > 1 ? L("{0} saisons", seasons) : L("1 saison"), L("{0} épisodes", series.episodes.count)]
         case .movie(let movie):
             return [URL(fileURLWithPath: movie.path).pathExtension.uppercased()]
         }
@@ -448,33 +448,33 @@ struct LocalDetailOverlay: View {
                 .foregroundStyle(.white.opacity(0.88))
                 .lineSpacing(4)
                 .textSelection(.enabled)
-            Text("Description : TMDB").font(.system(size: 11.5)).foregroundStyle(Theme.faint)
+            Text(L("Description : TMDB")).font(.system(size: 11.5)).foregroundStyle(Theme.faint)
         } else if let info, info.known {
             Text(info.synopsis)
                 .font(.system(size: 14))
                 .foregroundStyle(.white.opacity(0.88))
                 .lineSpacing(4)
                 .textSelection(.enabled)
-            Label("Résumé rédigé par Claude, de mémoire : il peut contenir des erreurs.", systemImage: "sparkles")
+            Label(L("Résumé rédigé par Claude, de mémoire : il peut contenir des erreurs."), systemImage: "sparkles")
                 .font(.system(size: 11.5)).foregroundStyle(Theme.faint)
             tmdbDescriptionButton
         } else if local.describing {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Claude rédige la description…").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                Text(L("Claude rédige la description…")).font(.system(size: 13)).foregroundStyle(Theme.dim)
             }
         } else if let error = local.describeError {
-            synopsisNote(error, action: "Réessayer")
+            synopsisNote(error, action: L("Réessayer"))
         } else if info != nil {
-            synopsisNote("Claude n'a pas reconnu ce titre avec certitude, et n'a donc rien rédigé.", action: "Redemander")
+            synopsisNote(L("Claude n'a pas reconnu ce titre avec certitude, et n'a donc rien rédigé."), action: L("Redemander"))
         } else if !local.describeEnabled {
-            Text("Les descriptions par Claude sont désactivées dans Réglages.")
+            Text(L("Les descriptions par Claude sont désactivées dans Réglages."))
                 .font(.system(size: 13)).foregroundStyle(Theme.dim)
         } else if !APIKeyStore.hasKey {
-            Text("Ajoutez une clé API Claude dans Réglages pour obtenir une description.")
+            Text(L("Ajoutez une clé API Claude dans Réglages pour obtenir une description."))
                 .font(.system(size: 13)).foregroundStyle(Theme.dim)
         } else {
-            synopsisNote("Pas encore de description.", action: "Demander à Claude")
+            synopsisNote(L("Pas encore de description."), action: L("Demander à Claude"))
         }
     }
 
@@ -482,7 +482,7 @@ struct LocalDetailOverlay: View {
     @ViewBuilder
     private var tmdbDescriptionButton: some View {
         if let art, art.tmdbID != nil, art.overview == nil, artwork.enabled, TMDBKeyStore.hasKey {
-            Button(artwork.loading ? "Récupération…" : "Récupérer la description TMDB") {
+            Button(artwork.loading ? L("Récupération…") : L("Récupérer la description TMDB")) {
                 Task { await artwork.fetchOverviews() }
             }
             .buttonStyle(.plain)
@@ -504,7 +504,7 @@ struct LocalDetailOverlay: View {
     }
 
     private func sideLine(_ label: String, _ value: String) -> some View {
-        (Text("\(label) : ").foregroundStyle(Theme.faint) + Text(value).foregroundStyle(.white.opacity(0.85)))
+        (Text(L("{0} : ", label)).foregroundStyle(Theme.faint) + Text(value).foregroundStyle(.white.opacity(0.85)))
             .font(.system(size: 12.5))
             .lineLimit(3)
     }
@@ -515,10 +515,10 @@ struct LocalDetailOverlay: View {
         let shown = season ?? local.nextUp(in: series)?.season ?? series.seasons.first ?? 1
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Épisodes").font(.system(size: 21, weight: .bold))
+                Text(L("Épisodes")).font(.system(size: 21, weight: .bold))
                 Spacer()
                 if series.seasons.count <= 1 {
-                    Text("Saison \(shown)").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.dim)
+                    Text(L("Saison {0}", shown)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.dim)
                 }
             }
             // Une pastille par saison : elles se choisissent aussi aux flèches et à la télécommande.
@@ -526,7 +526,7 @@ struct LocalDetailOverlay: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(series.seasons, id: \.self) { number in
-                            Chip(label: "Saison \(number)", detail: "\(series.episodes(in: number).count) ép.",
+                            Chip(label: L("Saison {0}", number), detail: L("{0} ép.", series.episodes(in: number).count),
                                  selected: number == shown) { season = number }
                         }
                     }
@@ -620,7 +620,7 @@ struct LocalEpisodeRow: View {
         .keyFocusable(radius: 8, enabled: state.localPreparing == nil) { Task { await state.playLocal(path: episode.path) } }
         .task(id: episode.path) { duration = await MediaInspector.shared.probe(episode.path)?.duration ?? 0 }
         .contextMenu {
-            Button("Afficher dans le Finder") {
+            Button(L("Afficher dans le Finder")) {
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: episode.path)])
             }
         }
@@ -645,12 +645,12 @@ struct ArtworkPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Choisir l'œuvre sur TMDB").font(.system(size: 15, weight: .bold))
+            Text(L("Choisir l'œuvre sur TMDB")).font(.system(size: 15, weight: .bold))
             HStack(spacing: 8) {
-                TextField("Titre à chercher", text: $query)
+                TextField(L("Titre à chercher"), text: $query)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { search() }
-                Button("Chercher") { search() }.disabled(query.trimmingCharacters(in: .whitespaces).isEmpty || searching)
+                Button(L("Chercher")) { search() }.disabled(query.trimmingCharacters(in: .whitespaces).isEmpty || searching)
                 if searching { ProgressView().controlSize(.small) }
             }
             if let message {
@@ -665,13 +665,13 @@ struct ArtworkPicker: View {
                 }
             }
             HStack {
-                Button("Aucune affiche pour cette œuvre") {
+                Button(L("Aucune affiche pour cette œuvre")) {
                     artwork.chooseNone(for: key)
                     onDone()
                 }
                 .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.dim)
                 Spacer()
-                Text("Votre choix est conservé : la recherche automatique n'y touchera plus.")
+                Text(L("Votre choix est conservé : la recherche automatique n'y touchera plus."))
                     .font(.system(size: 11.5)).foregroundStyle(Theme.faint)
             }
         }
@@ -691,7 +691,7 @@ struct ArtworkPicker: View {
         Task {
             do {
                 candidates = try await TMDBClient.candidates(query: text, isSeries: isSeries)
-                if candidates.isEmpty { message = "Aucun résultat. Essayez le titre original, ou un titre plus court." }
+                if candidates.isEmpty { message = L("Aucun résultat. Essayez le titre original, ou un titre plus court.") }
             } catch {
                 candidates = []
                 message = error.localizedDescription
@@ -722,7 +722,7 @@ struct CandidateRow: View {
                         .font(.system(size: 12)).foregroundStyle(Theme.dim).lineLimit(1)
                 }
                 Spacer()
-                Text("Choisir").font(.system(size: 12, weight: .bold)).opacity(hover ? 1 : 0)
+                Text(L("Choisir")).font(.system(size: 12, weight: .bold)).opacity(hover ? 1 : 0)
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(Color.white.opacity(hover ? 0.1 : 0.03), in: RoundedRectangle(cornerRadius: 6))

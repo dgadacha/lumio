@@ -16,15 +16,15 @@ struct SmartQuery: Hashable {
 
     /// Résumé affiché au-dessus des résultats, pour montrer ce qui a été compris.
     var summary: String {
-        var parts = ["« \(query) »"]
-        if minMinutes > 0, maxMinutes > 0 { parts.append("entre \(minMinutes) et \(maxMinutes) min") }
-        else if maxMinutes > 0 { parts.append("moins de \(maxMinutes) min") }
-        else if minMinutes > 0 { parts.append("plus de \(minMinutes) min") }
+        var parts = [L("« {0} »", query)]
+        if minMinutes > 0, maxMinutes > 0 { parts.append(L("entre {0} et {1} min", minMinutes, maxMinutes)) }
+        else if maxMinutes > 0 { parts.append(L("moins de {0} min", maxMinutes)) }
+        else if minMinutes > 0 { parts.append(L("plus de {0} min", minMinutes)) }
         switch recency {
-        case "day": parts.append("depuis hier")
-        case "week": parts.append("cette semaine")
-        case "month": parts.append("ce mois-ci")
-        case "year": parts.append("cette année")
+        case "day": parts.append(L("depuis hier"))
+        case "week": parts.append(L("cette semaine"))
+        case "month": parts.append(L("ce mois-ci"))
+        case "year": parts.append(L("cette année"))
         default: break
         }
         return parts.joined(separator: " · ")
@@ -137,7 +137,7 @@ struct AskPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "sparkles").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
-                Text("Demander à la vidéo").font(.system(size: 14, weight: .bold))
+                Text(L("Demander à la vidéo")).font(.system(size: 14, weight: .bold))
             }
             HStack(spacing: 8) {
                 TextField(model.askPlaceholder, text: $model.askText)
@@ -159,7 +159,7 @@ struct AskPanel: View {
             if model.askBusy {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Claude lit les sous-titres…").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    Text(L("Claude lit les sous-titres…")).font(.system(size: 12)).foregroundStyle(Theme.dim)
                 }
             } else if let error = model.askError {
                 Text(error).font(.system(size: 12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
@@ -184,14 +184,14 @@ struct AskPanel: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    Text("↑ ↓ pour choisir, Entrée pour y aller").font(.system(size: 11)).foregroundStyle(Theme.faint)
+                    Text(L("↑ ↓ pour choisir, Entrée pour y aller")).font(.system(size: 11)).foregroundStyle(Theme.faint)
                 }
             } else {
                 if model.askSuggesting {
                     if model.askIdeasLoading {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text("Claude prépare des questions sur cette vidéo…").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                            Text(L("Claude prépare des questions sur cette vidéo…")).font(.system(size: 12)).foregroundStyle(Theme.dim)
                         }
                     }
                     VStack(spacing: 2) {
@@ -210,7 +210,7 @@ struct AskPanel: View {
                         }
                     }
                 }
-                Text("Les sous-titres de la vidéo sont envoyés à Claude à l'ouverture de ce panneau, puis avec chaque question.")
+                Text(L("Les sous-titres de la vidéo sont envoyés à Claude à l'ouverture de ce panneau, puis avec chaque question."))
                     .font(.system(size: 11)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
             }
         }

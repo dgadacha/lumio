@@ -25,19 +25,19 @@ struct LumioApp: App {
         .defaultSize(width: 1380, height: 880)
         .commands {
             CommandGroup(replacing: .newItem) {}
-            CommandMenu("Navigation") {
-                Button("Page précédente") { state.goBack() }.keyboardShortcut("[", modifiers: .command)
-                Button("Page suivante") { state.goForward() }.keyboardShortcut("]", modifiers: .command)
-                Button(sidebarCollapsed ? "Déplier le menu latéral" : "Plier le menu latéral") {
+            CommandMenu(L("Navigation")) {
+                Button(L("Page précédente")) { state.goBack() }.keyboardShortcut("[", modifiers: .command)
+                Button(L("Page suivante")) { state.goForward() }.keyboardShortcut("]", modifiers: .command)
+                Button(sidebarCollapsed ? L("Déplier le menu latéral") : L("Plier le menu latéral")) {
                     withAnimation(.easeOut(duration: 0.2)) { sidebarCollapsed.toggle() }
                 }
                 .keyboardShortcut("s", modifiers: [.command, .control])
-                Button(tvMode ? "Quitter le mode TV" : "Passer en mode TV") { TVMode.toggle() }
+                Button(tvMode ? L("Quitter le mode TV") : L("Passer en mode TV")) { TVMode.toggle() }
                     .keyboardShortcut("t", modifiers: [.command, .control])
                 Divider()
                 // ⌘K, ⌘F et ⌘← / ⌘→ sont traités par le routeur de touches : ces lignes les rappellent.
-                Button("Aller à… (⌘K)") { state.openPalette() }
-                Button("Rechercher (⌘F)") { state.focusSearch() }
+                Button(L("Aller à… (⌘K)")) { state.openPalette() }
+                Button(L("Rechercher (⌘F)")) { state.focusSearch() }
             }
         }
     }
@@ -217,8 +217,8 @@ struct RootView: View {
                 if state.localPreparing != nil, state.playing == nil {
                     HStack(spacing: 12) {
                         ProgressView().controlSize(.small)
-                        Text("Préparation de la lecture…").font(.system(size: 13, weight: .semibold))
-                        Button("Annuler") { state.cancelLocalPreparation() }
+                        Text(L("Préparation de la lecture…")).font(.system(size: 13, weight: .semibold))
+                        Button(L("Annuler")) { state.cancelLocalPreparation() }
                             .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.18), text: .white))
                     }
                     .padding(.horizontal, 18).padding(.vertical, 10)
@@ -249,8 +249,8 @@ struct RootView: View {
         .animation(.easeOut(duration: 0.22), value: state.localSeries)
         .animation(.easeOut(duration: 0.22), value: state.localMovie)
         .animation(.easeOut(duration: 0.25), value: state.playing)
-        .alert("Lecture impossible", isPresented: Binding(get: { state.streamError != nil }, set: { if !$0 { state.streamError = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert(L("Lecture impossible"), isPresented: Binding(get: { state.streamError != nil }, set: { if !$0 { state.streamError = nil } })) {
+            Button(L("OK"), role: .cancel) {}
         } message: {
             Text(state.streamError ?? "")
         }
@@ -295,8 +295,8 @@ struct TopBar: View {
     var body: some View {
         HStack(spacing: 18) {
             HStack(spacing: 2) {
-                historyButton("chevron.left", enabled: state.canGoBack, help: "Page précédente (⌘←)") { state.goBack() }
-                historyButton("chevron.right", enabled: state.canGoForward, help: "Page suivante (⌘→)") { state.goForward() }
+                historyButton("chevron.left", enabled: state.canGoBack, help: L("Page précédente (⌘←)")) { state.goBack() }
+                historyButton("chevron.right", enabled: state.canGoForward, help: L("Page suivante (⌘→)")) { state.goForward() }
             }
             .padding(.leading, 20)
 
@@ -304,7 +304,7 @@ struct TopBar: View {
 
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.dim)
-                TextField("Titres, chaînes ou lien YouTube", text: $state.query)
+                TextField(L("Titres, chaînes ou lien YouTube"), text: $state.query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13))
                     .focused($searchFocused)
@@ -315,7 +315,7 @@ struct TopBar: View {
                         Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
                     }
                     .buttonStyle(.plain)
-                    .help("Demander à Claude : écrivez ce que vous cherchez en langage courant")
+                    .help(L("Demander à Claude : écrivez ce que vous cherchez en langage courant"))
                 }
                 if !state.query.isEmpty {
                     Button { state.query = "" } label: {
@@ -340,7 +340,7 @@ struct TopBar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Aller à une page, une chaîne, une vidéo…")
+            .help(L("Aller à une page, une chaîne, une vidéo…"))
             .padding(.trailing, 32)
         }
         .frame(height: 62)

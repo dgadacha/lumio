@@ -15,8 +15,8 @@ struct RemotePanel: View {
             VStack(spacing: 0) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Télécommande").font(.system(size: 24, weight: .heavy))
-                        Text("Pilotez Lumio depuis votre téléphone, sans rien installer.")
+                        Text(L("Télécommande")).font(.system(size: 24, weight: .heavy))
+                        Text(L("Pilotez Lumio depuis votre téléphone, sans rien installer."))
                             .font(.system(size: 13)).foregroundStyle(Theme.dim)
                     }
                     Spacer()
@@ -28,7 +28,7 @@ struct RemotePanel: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .help("Fermer (Échap)")
+                    .help(L("Fermer (Échap)"))
                 }
                 .padding(.bottom, 22)
 
@@ -49,12 +49,12 @@ struct RemotePanel: View {
                 .font(.system(size: 46, weight: .light))
                 .foregroundStyle(Theme.accent)
                 .padding(.top, 8)
-            Text("Lecture, volume, navigation et recherche depuis le canapé.\nLe téléphone doit être sur le même réseau Wi-Fi que ce Mac.")
+            Text(L("Lecture, volume, navigation et recherche depuis le canapé.\nLe téléphone doit être sur le même réseau Wi-Fi que ce Mac."))
                 .font(.system(size: 13.5)).foregroundStyle(Theme.dim)
                 .multilineTextAlignment(.center).lineSpacing(3)
-            Button("Activer la télécommande") { RemoteControl.shared.setEnabled(true) }
+            Button(L("Activer la télécommande")) { RemoteControl.shared.setEnabled(true) }
                 .buttonStyle(PrimaryButtonStyle())
-            Text("Lumio ouvre alors un accès sur votre réseau local, protégé par un lien secret. Désactivez-la sur un réseau que vous ne maîtrisez pas.")
+            Text(L("Lumio ouvre alors un accès sur votre réseau local, protégé par un lien secret. Désactivez-la sur un réseau que vous ne maîtrisez pas."))
                 .font(.system(size: 11.5)).foregroundStyle(Theme.faint)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
@@ -86,16 +86,16 @@ struct RemotePanel: View {
                 if let failure = remote.failure {
                     note(failure, symbol: "exclamationmark.triangle.fill")
                 } else if remote.running, remote.address == nil {
-                    note("Ce Mac n'est relié à aucun réseau local : connectez-le au Wi-Fi.", symbol: "wifi.slash")
+                    note(L("Ce Mac n'est relié à aucun réseau local : connectez-le au Wi-Fi."), symbol: "wifi.slash")
                 } else {
-                    step(1, "Ouvrez l'appareil photo du téléphone.")
-                    step(2, "Visez le QR code, puis touchez le lien proposé.")
-                    step(3, "Ajoutez la page à l'écran d'accueil pour la retrouver.")
+                    step(1, L("Ouvrez l'appareil photo du téléphone."))
+                    step(2, L("Visez le QR code, puis touchez le lien proposé."))
+                    step(3, L("Ajoutez la page à l'écran d'accueil pour la retrouver."))
                 }
 
                 if let address = remote.address, remote.running {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("ADRESSE").font(.system(size: 10, weight: .heavy)).kerning(1.4).foregroundStyle(Theme.faint)
+                        Text(L("ADRESSE")).font(.system(size: 10, weight: .heavy)).kerning(1.4).foregroundStyle(Theme.faint)
                         Text(verbatim: "\(address):\(remote.port)")
                             .font(.system(size: 13, weight: .semibold, design: .monospaced))
                             .textSelection(.enabled)
@@ -105,7 +105,7 @@ struct RemotePanel: View {
                         let connected = remote.phoneConnected
                         HStack(spacing: 7) {
                             Circle().fill(connected ? Color.green : Theme.faint).frame(width: 8, height: 8)
-                            Text(connected ? "Un téléphone est relié" : "En attente d'un téléphone")
+                            Text(connected ? L("Un téléphone est relié") : L("En attente d'un téléphone"))
                                 .font(.system(size: 12.5, weight: .medium))
                                 .foregroundStyle(connected ? Color.white : Theme.dim)
                         }
@@ -115,10 +115,10 @@ struct RemotePanel: View {
                 Spacer(minLength: 0)
 
                 HStack(spacing: 10) {
-                    Button("Nouveau lien") { RemoteControl.shared.renewLink() }
+                    Button(L("Nouveau lien")) { RemoteControl.shared.renewLink() }
                         .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.14), text: .white))
-                        .help("Change le lien secret : les téléphones déjà reliés devront scanner le nouveau QR code")
-                    Button("Désactiver") { RemoteControl.shared.setEnabled(false) }
+                        .help(L("Change le lien secret : les téléphones déjà reliés devront scanner le nouveau QR code"))
+                    Button(L("Désactiver")) { RemoteControl.shared.setEnabled(false) }
                         .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.14), text: .white))
                 }
             }

@@ -170,7 +170,7 @@ final class DownloadJob: ObservableObject, Identifiable {
     @Published var fraction: Double = 0
     @Published var speed: Double?
     @Published var eta: Double?
-    @Published var stage = "En attente"
+    @Published var stage = L("En attente")
 
     fileprivate var process: Process?
     fileprivate var completedBytes: Double = 0
@@ -205,19 +205,19 @@ final class DownloadJob: ObservableObject, Identifiable {
             fraction = min(0.99, done / whole)
             speed = parts[4]
             eta = parts[5]
-            stage = "Téléchargement"
+            stage = L("Téléchargement")
         } else if line.hasPrefix("PP|") {
             let parts = line.split(separator: "|").map(String.init)
             guard parts.count >= 3, parts[2] == "started" else { return }
             let names: [String: String] = [
-                "Merger": "Assemblage vidéo et audio",
-                "ExtractAudio": "Extraction audio",
-                "EmbedSubtitle": "Intégration des sous-titres",
-                "EmbedThumbnail": "Intégration de la miniature",
-                "Metadata": "Écriture des métadonnées",
-                "SponsorBlock": "Analyse des segments sponsorisés",
-                "ModifyChapters": "Retrait des segments sponsorisés",
-                "SubtitlesConvertor": "Conversion des sous-titres",
+                "Merger": L("Assemblage vidéo et audio"),
+                "ExtractAudio": L("Extraction audio"),
+                "EmbedSubtitle": L("Intégration des sous-titres"),
+                "EmbedThumbnail": L("Intégration de la miniature"),
+                "Metadata": L("Écriture des métadonnées"),
+                "SponsorBlock": L("Analyse des segments sponsorisés"),
+                "ModifyChapters": L("Retrait des segments sponsorisés"),
+                "SubtitlesConvertor": L("Conversion des sous-titres"),
             ]
             if let name = names[parts[1]] {
                 stage = name
@@ -264,7 +264,7 @@ final class DownloadManager: ObservableObject {
     func cancel(_ job: DownloadJob) {
         guard job.isActive else { return }
         job.state = .cancelled
-        job.stage = "Annulé"
+        job.stage = L("Annulé")
         // Le dossier est supprimé par run() une fois le processus réellement arrêté.
         job.process?.terminate()
         pump()
@@ -277,7 +277,7 @@ final class DownloadManager: ObservableObject {
     private func pump() {
         let running = jobs.filter { $0.state == .running || $0.state == .finishing }.count
         if engineBusy {
-            for job in jobs where job.state == .queued { job.stage = "En attente de la mise à jour du moteur" }
+            for job in jobs where job.state == .queued { job.stage = L("En attente de la mise à jour du moteur") }
             objectWillChange.send()
             return
         }
@@ -286,7 +286,7 @@ final class DownloadManager: ObservableObject {
             return
         }
         next.state = .running
-        next.stage = "Préparation"
+        next.stage = L("Préparation")
         Task { await run(next) }
         pump()
     }
@@ -329,7 +329,7 @@ final class DownloadManager: ObservableObject {
 
         guard let path = job.mediaPath, FileManager.default.fileExists(atPath: path) else {
             job.state = .failed(Engine.lastError(result.err))
-            job.stage = "Échec"
+            job.stage = L("Échec")
             try? FileManager.default.removeItem(at: job.folder)
             pump()
             return
@@ -344,7 +344,7 @@ final class DownloadManager: ObservableObject {
         job.fraction = 1
         job.state = .done
         let missing = missingSubtitles(job).count
-        job.stage = missing > 0 ? "Terminé — \(missing) sous-titre(s) refusé(s) par YouTube" : "Terminé"
+        job.stage = missing > 0 ? L("Terminé — {0} sous-titre(s) refusé(s) par YouTube", missing) : L("Terminé")
         pump()
     }
 
@@ -365,7 +365,7 @@ final class DownloadManager: ObservableObject {
             let missing = missingSubtitles(job)
             guard !missing.isEmpty, job.state != .cancelled else { return }
             job.state = .finishing
-            job.stage = "Nouvel essai pour \(missing.count) sous-titre(s)…"
+            job.stage = L("Nouvel essai pour {0} sous-titre(s)…", missing.count)
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             var args = ["--skip-download", "--no-playlist", "--ignore-errors"]
             if missing.contains(where: { !$0.auto }) { args.append("--write-subs") }
@@ -552,7 +552,9 @@ final class AppState: ObservableObject {
     private var searchToken = 0
     private let homeCache = Paths.support.appendingPathComponent("home.json")
 
-    static let defaultRows = """
+    /// Rangées d'une installation neuve, dans la langue de l'interface. Celles que l'utilisateur
+    /// a enregistrées dans les réglages ne sont jamais réécrites.
+    static let defaultRows = Lang.isFrench ? """
     Documentaires à couper le souffle | documentaire nature 4k
     Science et espace | documentaire espace univers
     Concerts et sessions live | concert live complet
@@ -560,6 +562,14 @@ final class AppState: ObservableObject {
     Tech et gadgets | test high-tech
     En cuisine | recette de chef
     Évasion | voyage 4k drone
+    """ : """
+    Breathtaking documentaries | nature documentary 4k
+    Science and space | space universe documentary
+    Concerts and live sessions | full live concert
+    Trailers | official trailer
+    Tech and gadgets | tech review
+    In the kitchen | chef recipe
+    Getaways | travel 4k drone
     """
 
     init() {
@@ -611,7 +621,7 @@ final class AppState: ObservableObject {
         guard !engineBusy else { return false }
         engineBusy = true
         downloads.engineBusy = true
-        engineLog = "Préparation…"
+        engineLog = L("Préparation…")
         let before = engine.managed ? engine.version : nil
         var succeeded = false
         do {
@@ -622,11 +632,11 @@ final class AppState: ObservableObject {
             engineLastCheck = Date()
             let version = engine.version ?? "?"
             engineLog = before == nil || before == engine.version
-                ? "Moteur à jour (\(version))"
-                : "Moteur mis à jour : \(before ?? "?") → \(version)"
+                ? L("Moteur à jour ({0})", version)
+                : L("Moteur mis à jour : {0} → {1}", before ?? "?", version)
             succeeded = true
         } catch {
-            engineLog = "Échec de la mise à jour : \(error.localizedDescription)"
+            engineLog = L("Échec de la mise à jour : {0}", error.localizedDescription)
         }
         engineBusy = false
         downloads.engineBusy = false
@@ -665,15 +675,15 @@ final class AppState: ObservableObject {
         UserDefaults.standard.string(forKey: "homeRows") ?? Self.defaultRows
     }
 
-    private func configuredRows() -> [(title: String, query: String)] {
-        var list: [(String, String)] = []
+    private func configuredRows() -> [(title: String, query: String, searched: Bool)] {
+        var list: [(String, String, Bool)] = []
         if let last = recentSearches.first {
-            list.append(("Parce que vous avez cherché « \(last) »", last))
+            list.append((L("Parce que vous avez cherché « {0} »", last), last, true))
         }
         for line in rowsConfig.split(separator: "\n") {
             let parts = line.split(separator: "|", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
             guard let title = parts.first, !title.isEmpty else { continue }
-            list.append((title, parts.count > 1 && !parts[1].isEmpty ? parts[1] : title))
+            list.append((title, parts.count > 1 && !parts[1].isEmpty ? parts[1] : title, false))
         }
         return list
     }
@@ -715,7 +725,7 @@ final class AppState: ObservableObject {
                 let watched = [video.channelID, video.channel?.lowercased()].compactMap { $0 }.compactMap { affinity[$0] }.max() ?? 0
                 if watched > 0 {
                     score += min(watched, 6)
-                    if base < 3, let channel = video.channel { why = "Parce que vous regardez \(channel)" }
+                    if base < 3, let channel = video.channel { why = L("Parce que vous regardez {0}", channel) }
                 }
                 if let existing = pool[video.id], existing.score >= score { continue }
                 pool[video.id] = Candidate(video: video, score: score, reason: why)
@@ -723,10 +733,10 @@ final class AppState: ObservableObject {
         }
         let now = Date().timeIntervalSince1970
         let fresh = subscriptions.feed.filter { $0.publishedAt.map { now - $0 < 14 * 86400 } ?? true }
-        add(fresh, base: 4) { "Nouveau chez \($0.channel ?? "vos abonnements")" }
-        add(aiRows.flatMap(\.items), base: 2.5) { _ in "Suggéré d'après ce que vous regardez" }
+        add(fresh, base: 4) { $0.channel.map { L("Nouveau chez {0}", $0) } ?? L("Nouveau chez vos abonnements") }
+        add(aiRows.flatMap(\.items), base: 2.5) { _ in L("Suggéré d'après ce que vous regardez") }
         for row in rows {
-            let searched = row.title.hasPrefix("Parce que")
+            let searched = row.fromSearch
             add(row.items, base: searched ? 1.5 : 0) { _ in searched ? row.title : "" }
         }
 
@@ -742,7 +752,7 @@ final class AppState: ObservableObject {
             }
         }
         featuredReason = nil
-        featured = rows.first(where: { !$0.title.hasPrefix("Parce que") })?.items.prefix(6).randomElement()
+        featured = rows.first(where: { !$0.fromSearch })?.items.prefix(6).randomElement()
             ?? rows.first?.items.first
     }
 
@@ -764,11 +774,11 @@ final class AppState: ObservableObject {
         for chunk in stride(from: 0, to: wanted.count, by: 3) {
             await withTaskGroup(of: (Int, HomeRow?, String?).self) { group in
                 for index in chunk..<min(chunk + 3, wanted.count) {
-                    let (title, query) = wanted[index]
+                    let (title, query, searched) = wanted[index]
                     group.addTask {
                         do {
                             let items = try await Engine.search(query, limit: 18)
-                            return (index, HomeRow(title: title, query: query, items: items), nil)
+                            return (index, HomeRow(title: title, query: query, items: items, searched: searched), nil)
                         } catch {
                             return (index, nil, error.localizedDescription)
                         }
@@ -787,7 +797,7 @@ final class AppState: ObservableObject {
         }
         loadingHome = false
         if loaded.isEmpty {
-            homeError = firstError ?? "Aucun résultat"
+            homeError = firstError ?? L("Aucun résultat")
         } else if let data = try? JSONEncoder().encode(HomeCache(date: Date(), config: rowsConfig, rows: rows)) {
             try? data.write(to: homeCache, options: .atomic)
         }
@@ -811,7 +821,7 @@ final class AppState: ObservableObject {
         do {
             let loaded = try await loadDetail(video)
             guard let raw = loaded.streamURL, let url = URL(string: raw) else {
-                streamError = "YouTube ne propose pas de flux lisible directement pour cette vidéo. Vous pouvez la télécharger."
+                streamError = L("YouTube ne propose pas de flux lisible directement pour cette vidéo. Vous pouvez la télécharger.")
                 return false
             }
             let resume = history.entry(for: video.id)?.position ?? 0
@@ -842,13 +852,13 @@ final class AppState: ObservableObject {
     /// Ajoute une vidéo à la file (en tête avec `next`), avec un message annulable.
     func enqueue(_ video: VideoSummary, next: Bool = false) {
         guard playing?.video.id != video.id else {
-            show(toast: "Cette vidéo est déjà en cours de lecture")
+            show(toast: L("Cette vidéo est déjà en cours de lecture"))
             return
         }
         let before = queue.videos
         queue.add(video, next: next)
         let count = queue.videos.count
-        show(toast: next ? "Sera lue juste après" : "Ajoutée à la file d'attente (\(count))") { [weak self] in
+        show(toast: next ? L("Sera lue juste après") : L("Ajoutée à la file d'attente ({0})", count)) { [weak self] in
             self?.queue.restore(before)
         }
     }
@@ -856,7 +866,7 @@ final class AppState: ObservableObject {
     func dequeue(_ video: VideoSummary) {
         guard let index = queue.videos.firstIndex(where: { $0.id == video.id }) else { return }
         queue.remove(video.id)
-        show(toast: "Retirée de la file d'attente") { [weak self] in self?.queue.insert(video, at: index) }
+        show(toast: L("Retirée de la file d'attente")) { [weak self] in self?.queue.insert(video, at: index) }
     }
 
     func toggleQueue(_ video: VideoSummary) {
@@ -897,14 +907,14 @@ final class AppState: ObservableObject {
         defer { localPreparing = nil; localProcess = nil }
 
         var title = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
-        var detailLine = "Fichier local"
+        var detailLine = L("Fichier local")
         if let series = local.catalog.series.first(where: { $0.episodes.contains { $0.path == path } }),
            let episode = series.episodes.first(where: { $0.path == path }) {
             title = series.title
-            detailLine = "S\(episode.season) : É\(episode.number)" + (episode.title.map { " · \($0)" } ?? "")
+            detailLine = L("S{0} : É{1}", episode.season, episode.number) + (episode.title.map { " · \($0)" } ?? "")
         } else if let movie = local.catalog.movies.first(where: { $0.path == path }) {
             title = movie.title
-            detailLine = movie.year.map(String.init) ?? "Film"
+            detailLine = movie.year.map(String.init) ?? L("Film")
         }
         do {
             let prepared = try await MediaPreparer.prepare(path) { process in
@@ -1009,7 +1019,7 @@ final class AppState: ObservableObject {
         // Chaîne sans visuel trouvé : on le note, pour ne pas la recharger à chaque ouverture.
         if wantsArt, !loaded.isEmpty, channelArt[category.id] == nil { channelArt[category.id] = ChannelArt() }
         guard !loaded.isEmpty else {
-            if categoryRows[category.id] == nil { categoryErrors[category.id] = firstError ?? "Aucune vidéo trouvée." }
+            if categoryRows[category.id] == nil { categoryErrors[category.id] = firstError ?? L("Aucune vidéo trouvée.") }
             return
         }
         // Sous le pilote de test, le cache des catégories de l'utilisateur n'est pas réécrit.
@@ -1074,7 +1084,7 @@ final class AppState: ObservableObject {
         guard aiEnabled, !aiBusy, APIKeyStore.hasKey, engine.path != nil else { return }
         let profile = tasteProfile
         guard !profile.isEmpty else {
-            aiError = "Téléchargez ou cherchez quelques vidéos d'abord : Claude n'a encore rien pour vous connaître."
+            aiError = L("Téléchargez ou cherchez quelques vidéos d'abord : Claude n'a encore rien pour vous connaître.")
             return
         }
         if !force, let cache = readSuggestionCache(),
@@ -1096,7 +1106,7 @@ final class AppState: ObservableObject {
                 aiRows = rows
             }
             guard !rows.isEmpty else {
-                aiError = "Les suggestions de Claude n'ont donné aucun résultat."
+                aiError = L("Les suggestions de Claude n'ont donné aucun résultat.")
                 return
             }
             // Sous le pilote de test, le cache des suggestions de l'utilisateur n'est pas réécrit.
@@ -1127,7 +1137,7 @@ final class AppState: ObservableObject {
         guard !text.isEmpty else { return }
         guard !text.hasPrefix("http"), aiEnabled, APIKeyStore.hasKey else {
             runSearch()
-            if !text.hasPrefix("http") { smartNote = "Activez les suggestions par Claude dans Réglages → Accueil pour les recherches en langage naturel." }
+            if !text.hasPrefix("http") { smartNote = L("Activez les suggestions par Claude dans Réglages → Accueil pour les recherches en langage naturel.") }
             return
         }
         tab = .search
@@ -1145,7 +1155,7 @@ final class AppState: ObservableObject {
                 understood = try await ClaudeClient.understandSearch(text)
             } catch {
                 guard token == searchToken else { return }
-                smartNote = "Claude n'a pas pu interpréter la demande (\(error.localizedDescription)). Voici la recherche classique."
+                smartNote = L("Claude n'a pas pu interpréter la demande ({0}). Voici la recherche classique.", error.localizedDescription)
             }
             guard token == searchToken else { return }
             smartSearch = understood
@@ -1171,7 +1181,7 @@ final class AppState: ObservableObject {
                     let kept = found.filter(understood.accepts)
                     if kept.isEmpty, !found.isEmpty {
                         results = Array(found.prefix(40))
-                        smartNote = "Aucune vidéo ne respecte exactement la durée demandée : voici les plus proches."
+                        smartNote = L("Aucune vidéo ne respecte exactement la durée demandée : voici les plus proches.")
                     } else {
                         results = Array(kept.prefix(40))
                     }

@@ -12,8 +12,8 @@ struct SubscriptionsView: View {
 
     private var subtitle: String {
         let count = subscriptions.channels.count
-        guard count > 0 else { return "Suivez des chaînes pour retrouver ici leurs dernières vidéos." }
-        return count == 1 ? "1 chaîne suivie" : "\(count) chaînes suivies"
+        guard count > 0 else { return L("Suivez des chaînes pour retrouver ici leurs dernières vidéos.") }
+        return count == 1 ? L("1 chaîne suivie") : L("{0} chaînes suivies", count)
     }
 
     @State private var naming: NamingTarget?
@@ -51,7 +51,7 @@ struct SubscriptionsView: View {
         guard list.contains(where: { $0.publishedAt != nil }) else { return list.isEmpty ? [] : [("", list)] }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        let titles = ["Aujourd'hui", "Hier", "Cette semaine", "Ce mois-ci", "Plus ancien"]
+        let titles = [L("Aujourd'hui"), L("Hier"), L("Cette semaine"), L("Ce mois-ci"), L("Plus ancien")]
         var buckets = Array(repeating: [VideoSummary](), count: titles.count)
         for video in list {
             guard let stamp = video.publishedAt else { buckets[4].append(video); continue }
@@ -64,11 +64,11 @@ struct SubscriptionsView: View {
 
     var body: some View {
         let factory = CardFactory(state: state, library: library)
-        PageScaffold(title: "Mes abonnements", subtitle: subtitle) {
+        PageScaffold(title: L("Mes abonnements"), subtitle: subtitle) {
             if subscriptions.channels.isEmpty {
-                EmptyState(symbol: "person.2.fill", title: "Aucun abonnement",
-                           message: "Abonnez-vous à une chaîne depuis la fiche d'une vidéo, sa page,\nou par un clic droit sur une carte.",
-                           actionTitle: "Explorer les catégories") {
+                EmptyState(symbol: "person.2.fill", title: L("Aucun abonnement"),
+                           message: L("Abonnez-vous à une chaîne depuis la fiche d'une vidéo, sa page,\nou par un clic droit sur une carte."),
+                           actionTitle: L("Explorer les catégories")) {
                     state.category = nil
                     state.tab = .categories
                 }
@@ -81,14 +81,14 @@ struct SubscriptionsView: View {
                     if subscriptions.loading {
                         SkeletonGrid()
                     } else {
-                        EmptyState(symbol: "wifi.exclamationmark", title: "Aucune vidéo pour l'instant",
-                                   message: subscriptions.error ?? "Les dernières vidéos de vos chaînes n'ont pas pu être chargées.",
-                                   actionTitle: "Réessayer") { refresh() }
+                        EmptyState(symbol: "wifi.exclamationmark", title: L("Aucune vidéo pour l'instant"),
+                                   message: subscriptions.error ?? L("Les dernières vidéos de vos chaînes n'ont pas pu être chargées."),
+                                   actionTitle: L("Réessayer")) { refresh() }
                     }
                 } else if videos.isEmpty {
-                    EmptyState(symbol: "checkmark.circle", title: "Vous êtes à jour",
-                               message: "Toutes les vidéos récentes de vos chaînes ont été vues.",
-                               actionTitle: "Tout afficher") { unseenOnly = false }
+                    EmptyState(symbol: "checkmark.circle", title: L("Vous êtes à jour"),
+                               message: L("Toutes les vidéos récentes de vos chaînes ont été vues."),
+                               actionTitle: L("Tout afficher")) { unseenOnly = false }
                 } else {
                     ForEach(groups, id: \.title) { group in
                         VStack(alignment: .leading, spacing: 14) {
@@ -139,17 +139,17 @@ struct SubscriptionsView: View {
         if state.aiEnabled {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
-                    Text("Chaînes à découvrir").font(.system(size: 19, weight: .bold))
-                    IdeaButton(title: state.discoverChannels.isEmpty ? "Suggérer des chaînes" : "Autres idées",
+                    Text(L("Chaînes à découvrir")).font(.system(size: 19, weight: .bold))
+                    IdeaButton(title: state.discoverChannels.isEmpty ? L("Suggérer des chaînes") : L("Autres idées"),
                                busy: state.discoverBusy) {
                         Task { await state.loadDiscover(force: true) }
                     }
-                    .help("Demander à Claude des chaînes d'après vos abonnements")
+                    .help(L("Demander à Claude des chaînes d'après vos abonnements"))
                 }
                 if !state.discoverChannels.isEmpty {
                     ChannelIdeasRow(hits: state.discoverChannels.filter { !subscriptions.isFollowing($0.id) })
                 } else if state.discoverBusy {
-                    Text("Claude cherche des chaînes d'après vos abonnements, puis Lumio les vérifie sur YouTube…")
+                    Text(L("Claude cherche des chaînes d'après vos abonnements, puis Lumio les vérifie sur YouTube…"))
                         .font(.system(size: 13)).foregroundStyle(Theme.dim)
                 } else if let error = state.discoverError {
                     Text(error).font(.system(size: 13)).foregroundStyle(Theme.dim)
@@ -164,7 +164,7 @@ struct SubscriptionsView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if !subscriptions.groups.isEmpty {
-                    Chip(label: "Toutes", detail: "\(subscriptions.channels.count)", selected: state.subscriptionGroup.isEmpty) {
+                    Chip(label: L("Toutes"), detail: "\(subscriptions.channels.count)", selected: state.subscriptionGroup.isEmpty) {
                         state.subscriptionGroup = ""
                     }
                     ForEach(subscriptions.groups) { group in
@@ -173,47 +173,47 @@ struct SubscriptionsView: View {
                             state.subscriptionGroup = group.id.uuidString
                         }
                         .contextMenu {
-                            Button("Renommer…") { nameDraft = group.name; naming = .rename(group.id) }
-                            Button("Déplacer vers la gauche") { subscriptions.moveGroup(group.id, by: -1) }
-                            Button("Déplacer vers la droite") { subscriptions.moveGroup(group.id, by: 1) }
+                            Button(L("Renommer…")) { nameDraft = group.name; naming = .rename(group.id) }
+                            Button(L("Déplacer vers la gauche")) { subscriptions.moveGroup(group.id, by: -1) }
+                            Button(L("Déplacer vers la droite")) { subscriptions.moveGroup(group.id, by: 1) }
                             Divider()
-                            Button("Supprimer la catégorie") {
+                            Button(L("Supprimer la catégorie")) {
                                 let before = subscriptions.groups
                                 subscriptions.deleteGroup(group.id)
                                 if state.subscriptionGroup == group.id.uuidString { state.subscriptionGroup = "" }
-                                state.show(toast: "Catégorie « \(group.name) » supprimée") { subscriptions.setGroups(before) }
+                                state.show(toast: L("Catégorie « {0} » supprimée", group.name)) { subscriptions.setGroups(before) }
                             }
                         }
                     }
                     if !subscriptions.ungrouped.isEmpty {
-                        Chip(label: "Sans catégorie", detail: "\(subscriptions.ungrouped.count)", selected: state.subscriptionGroup == "none") {
+                        Chip(label: L("Sans catégorie"), detail: "\(subscriptions.ungrouped.count)", selected: state.subscriptionGroup == "none") {
                             state.subscriptionGroup = "none"
                         }
                     }
                 }
-                Chip(label: subscriptions.groups.isEmpty ? "Créer une catégorie" : "+", selected: false) {
+                Chip(label: subscriptions.groups.isEmpty ? L("Créer une catégorie") : "+", selected: false) {
                     nameDraft = ""
                     naming = .new(channelID: nil)
                 }
-                .help("Nouvelle catégorie d'abonnements")
+                .help(L("Nouvelle catégorie d'abonnements"))
                 if state.aiEnabled {
-                    IdeaButton(title: state.organizing ? "Rangement…" : "Ranger avec Claude", busy: state.organizing) {
+                    IdeaButton(title: state.organizing ? L("Rangement…") : L("Ranger avec Claude"), busy: state.organizing) {
                         Task { await state.organizeSubscriptions() }
                     }
                     .help(subscriptions.groups.isEmpty || subscriptions.ungrouped.isEmpty
-                          ? "Claude répartit toutes vos chaînes en catégories"
-                          : "Claude range les chaînes sans catégorie, sans toucher aux autres")
+                          ? L("Claude répartit toutes vos chaînes en catégories")
+                          : L("Claude range les chaînes sans catégorie, sans toucher aux autres"))
                 }
             }
             .padding(.vertical, 4)
             .padding(.horizontal, 4)
         }
         .padding(.horizontal, -4)
-        .alert(naming.map { if case .rename = $0 { return "Renommer la catégorie" } else { return "Nouvelle catégorie" } } ?? "",
+        .alert(naming.map { if case .rename = $0 { return L("Renommer la catégorie") } else { return L("Nouvelle catégorie") } } ?? "",
                isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
-            TextField("Nom de la catégorie", text: $nameDraft)
-            Button("Annuler", role: .cancel) { naming = nil }
-            Button("OK") {
+            TextField(L("Nom de la catégorie"), text: $nameDraft)
+            Button(L("Annuler"), role: .cancel) { naming = nil }
+            Button(L("OK")) {
                 switch naming {
                 case .rename(let id): subscriptions.renameGroup(id, to: nameDraft)
                 case .new(let channelID):
@@ -227,8 +227,8 @@ struct SubscriptionsView: View {
 
     private var toolbar: some View {
         HStack(spacing: 8) {
-            filterPill("Tout", selected: !unseenOnly) { unseenOnly = false }
-            filterPill("Non vues", selected: unseenOnly) { unseenOnly = true }
+            filterPill(L("Tout"), selected: !unseenOnly) { unseenOnly = false }
+            filterPill(L("Non vues"), selected: unseenOnly) { unseenOnly = true }
             Spacer()
             Button(action: refresh) {
                 HStack(spacing: 6) {
@@ -237,7 +237,7 @@ struct SubscriptionsView: View {
                     } else {
                         Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold))
                     }
-                    Text(subscriptions.loading ? "Actualisation…" : "Actualiser")
+                    Text(subscriptions.loading ? L("Actualisation…") : L("Actualiser"))
                         .font(.system(size: 12.5, weight: .semibold))
                 }
                 .padding(.horizontal, 12).padding(.vertical, 6)
@@ -246,7 +246,7 @@ struct SubscriptionsView: View {
             }
             .buttonStyle(.plain)
             .disabled(subscriptions.loading)
-            .help("Recharger les dernières vidéos de vos chaînes")
+            .help(L("Recharger les dernières vidéos de vos chaînes"))
         }
     }
 
@@ -289,22 +289,22 @@ private struct ChannelChip: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 && !FocusNav.shared.pointerParked }
-        .help("Voir la chaîne \(channel.name)")
+        .help(L("Voir la chaîne {0}", channel.name))
         .contextMenu {
-            Button("Voir la chaîne") { state.openChannel(id: channel.id, name: channel.name) }
+            Button(L("Voir la chaîne")) { state.openChannel(id: channel.id, name: channel.name) }
             let current = subscriptions.group(of: channel.id)
-            Menu("Ranger dans") {
+            Menu(L("Ranger dans")) {
                 ForEach(subscriptions.groups) { group in
                     Button(group.id == current?.id ? "✓ \(group.name)" : group.name) { subscriptions.move(channel: channel.id, to: group.id) }
                 }
                 if !subscriptions.groups.isEmpty { Divider() }
-                Button("Nouvelle catégorie…") { newGroup() }
+                Button(L("Nouvelle catégorie…")) { newGroup() }
             }
             if let current {
-                Button("Retirer de « \(current.name) »") { subscriptions.move(channel: channel.id, to: nil) }
+                Button(L("Retirer de « {0} »", current.name)) { subscriptions.move(channel: channel.id, to: nil) }
             }
             Divider()
-            Button("Se désabonner de \(channel.name)") { state.toggleFollow(id: channel.id, name: channel.name) }
+            Button(L("Se désabonner de {0}", channel.name)) { state.toggleFollow(id: channel.id, name: channel.name) }
         }
     }
 }

@@ -103,9 +103,9 @@ enum TMDBError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noKey: return "Aucune clé TMDB enregistrée."
-        case .invalidKey: return "Clé TMDB refusée. Vérifiez-la dans Réglages."
-        case .http(let code): return "Erreur \(code) de TMDB."
+        case .noKey: return L("Aucune clé TMDB enregistrée.")
+        case .invalidKey: return L("Clé TMDB refusée. Vérifiez-la dans Réglages.")
+        case .http(let code): return L("Erreur {0} de TMDB.", code)
         }
     }
 }
@@ -120,6 +120,9 @@ enum TMDBClient {
         }
         return "https://api.themoviedb.org/3"
     }()
+
+    /// Langue des titres et des résumés demandés à TMDB : celle de l'interface.
+    private static var language: String { Lang.isFrench ? "fr-FR" : "en-US" }
 
     private static func get(_ path: String, _ parameters: [String: String]) async throws -> [String: Any] {
         guard let key = TMDBKeyStore.load() else { throw TMDBError.noKey }
@@ -148,7 +151,7 @@ enum TMDBClient {
     /// original ; l'année, si elle est connue, doit concorder à un an près. Sans année, il faut que la
     /// correspondance de titre soit unique.
     static func find(title: String, alternateTitle: String?, year: Int?, isSeries: Bool) async throws -> Artwork {
-        var parameters = ["query": title, "language": "fr-FR", "include_adult": "false"]
+        var parameters = ["query": title, "language": language, "include_adult": "false"]
         if let year { parameters[isSeries ? "first_air_date_year" : "primary_release_year"] = "\(year)" }
         var results = (try await get(isSeries ? "/search/tv" : "/search/movie", parameters)["results"] as? [[String: Any]]) ?? []
         // L'année déclarée peut différer d'un an de celle de TMDB : seconde recherche sans filtre.
@@ -183,10 +186,10 @@ enum TMDBClient {
         return String(text.prefix(900))
     }
 
-    /// Description d'une œuvre déjà identifiée, en français, à défaut en anglais.
+    /// Description d'une œuvre déjà identifiée, dans la langue de l'interface, à défaut en anglais.
     static func overview(id: Int, isSeries: Bool) async throws -> String? {
         let path = isSeries ? "/tv/\(id)" : "/movie/\(id)"
-        if let french = cleanOverview(try await get(path, ["language": "fr-FR"])["overview"]) { return french }
+        if Lang.isFrench, let french = cleanOverview(try await get(path, ["language": "fr-FR"])["overview"]) { return french }
         return cleanOverview(try await get(path, ["language": "en-US"])["overview"])
     }
 
@@ -205,7 +208,7 @@ enum TMDBClient {
     /// Recherche libre, sans le filtre strict de `find` : c'est l'utilisateur qui tranche.
     static func candidates(query: String, isSeries: Bool) async throws -> [Candidate] {
         let root = try await get(isSeries ? "/search/tv" : "/search/movie",
-                                 ["query": query, "language": "fr-FR", "include_adult": "false"])
+                                 ["query": query, "language": language, "include_adult": "false"])
         return ((root["results"] as? [[String: Any]]) ?? []).prefix(12).compactMap { result in
             guard let id = (result["id"] as? NSNumber)?.intValue,
                   let name = (result[isSeries ? "name" : "title"] as? String), !name.isEmpty else { return nil }
@@ -220,7 +223,7 @@ enum TMDBClient {
 
     /// Titres et résumés des épisodes d'une saison.
     static func season(seriesID: Int, number: Int) async throws -> [String: EpisodeArt] {
-        let root = try await get("/tv/\(seriesID)/season/\(number)", ["language": "fr-FR"])
+        let root = try await get("/tv/\(seriesID)/season/\(number)", ["language": language])
         var episodes: [String: EpisodeArt] = [:]
         for episode in (root["episodes"] as? [[String: Any]]) ?? [] {
             guard let index = (episode["episode_number"] as? NSNumber)?.intValue else { continue }

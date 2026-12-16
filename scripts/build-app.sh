@@ -14,6 +14,8 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 [ -f Resources/AppIcon.icns ] || swift scripts/make-icon.swift
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/Wordmark.png "$APP/Contents/Resources/Wordmark.png"
+# Langues de l'interface : le français est écrit dans le code, l'anglais vient de sa table.
+cp -R Resources/en.lproj Resources/fr.lproj "$APP/Contents/Resources/"
 codesign --force --sign - "$APP" >/dev/null 2>&1
 
 echo "OK : $APP"

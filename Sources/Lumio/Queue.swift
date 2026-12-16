@@ -8,7 +8,7 @@ struct QueuePanel: View {
 
     private var summary: String {
         let total = queue.videos.reduce(0.0) { $0 + ($1.duration ?? 0) }
-        let count = "\(queue.videos.count) vidéo\(queue.videos.count > 1 ? "s" : "")"
+        let count = queue.videos.count > 1 ? L("{0} vidéos", queue.videos.count) : L("{0} vidéo", queue.videos.count)
         return total > 0 ? "\(count) · \(Fmt.longDuration(total))" : count
     }
 
@@ -47,24 +47,24 @@ struct QueuePanel: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("File d'attente").font(.system(size: 24, weight: .heavy))
-                Text(queue.videos.isEmpty ? "Les vidéos ajoutées ici s'enchaînent toutes seules." : summary)
+                Text(L("File d'attente")).font(.system(size: 24, weight: .heavy))
+                Text(queue.videos.isEmpty ? L("Les vidéos ajoutées ici s'enchaînent toutes seules.") : summary)
                     .font(.system(size: 13)).foregroundStyle(Theme.dim)
             }
             Spacer()
             if !queue.videos.isEmpty {
-                Button { Task { await state.playQueueHead() } } label: { Label("Tout lire", systemImage: "play.fill") }
+                Button { Task { await state.playQueueHead() } } label: { Label(L("Tout lire"), systemImage: "play.fill") }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(state.streamLoading != nil)
-                Button("Vider") {
+                Button(L("Vider")) {
                     let before = queue.videos
                     queue.clear()
-                    state.show(toast: "File d'attente vidée") { [weak state] in state?.queue.restore(before) }
+                    state.show(toast: L("File d'attente vidée")) { [weak state] in state?.queue.restore(before) }
                 }
                 .buttonStyle(PrimaryButtonStyle(fill: Color.white.opacity(0.14), text: .white))
             }
             IconButton(symbol: "xmark", size: 14, focusable: false) { state.queueOpen = false }
-                .help("Fermer (Échap)")
+                .help(L("Fermer (Échap)"))
         }
         .padding(.horizontal, 28).padding(.top, 24).padding(.bottom, 16)
         .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1) }
@@ -74,8 +74,8 @@ struct QueuePanel: View {
         VStack(spacing: 10) {
             Image(systemName: "text.line.first.and.arrowtriangle.forward")
                 .font(.system(size: 30)).foregroundStyle(Theme.faint)
-            Text("Rien à lire ensuite").font(.system(size: 16, weight: .bold))
-            Text("Ajoutez une vidéo depuis sa carte (clic droit ou bouton au survol), depuis sa fiche, ou depuis le téléphone avec le bouton +.")
+            Text(L("Rien à lire ensuite")).font(.system(size: 16, weight: .bold))
+            Text(L("Ajoutez une vidéo depuis sa carte (clic droit ou bouton au survol), depuis sa fiche, ou depuis le téléphone avec le bouton +."))
                 .font(.system(size: 13)).foregroundStyle(Theme.dim)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
@@ -116,7 +116,7 @@ private struct QueueRow: View {
                         .clipShape(RoundedRectangle(cornerRadius: 5))
                     VStack(alignment: .leading, spacing: 4) {
                         if index == 0 {
-                            Text("À SUIVRE").font(.system(size: 10, weight: .heavy)).kerning(1.4).foregroundStyle(Theme.accent)
+                            Text(L("À SUIVRE")).font(.system(size: 10, weight: .heavy)).kerning(1.4).foregroundStyle(Theme.accent)
                         }
                         Text(video.title).font(.system(size: 14, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
                         Text(video.channel ?? "").font(.system(size: 12)).foregroundStyle(Theme.dim).lineLimit(1)
@@ -126,18 +126,18 @@ private struct QueueRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Lire maintenant")
+            .help(L("Lire maintenant"))
             .keyFocusable(radius: 6) { Task { await state.watch(video) } }
 
             HStack(spacing: 6) {
                 IconButton(symbol: "chevron.up", size: 12, focusable: index > 0) { queue.move(video.id, by: -1) }
                     .opacity(index > 0 ? 1 : 0.25).disabled(index == 0)
-                    .help("Monter")
+                    .help(L("Monter"))
                 IconButton(symbol: "chevron.down", size: 12, focusable: !last) { queue.move(video.id, by: 1) }
                     .opacity(last ? 0.25 : 1).disabled(last)
-                    .help("Descendre")
+                    .help(L("Descendre"))
                 IconButton(symbol: "xmark", size: 12) { state.dequeue(video) }
-                    .help("Retirer de la file")
+                    .help(L("Retirer de la file"))
             }
         }
         .padding(.vertical, 8).padding(.horizontal, 10)

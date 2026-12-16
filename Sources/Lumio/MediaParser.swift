@@ -11,7 +11,7 @@ struct LocalEpisode: Codable, Hashable, Identifiable {
     let size: Int64
     var id: String { path }
 
-    var label: String { title ?? "Épisode \(number)" }
+    var label: String { title ?? L("Épisode {0}", number) }
 }
 
 struct LocalSeries: Codable, Hashable, Identifiable {

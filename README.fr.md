@@ -23,6 +23,8 @@ dans le format de votre choix pour regarder hors ligne.
 
 [English](README.md) · **Français**
 
+L'interface existe en français et en anglais : elle suit la langue de votre Mac.
+
 ## Fonctionnalités
 
 | | |
@@ -371,6 +373,7 @@ pour les téléchargements.
 | `Models.swift` | Modèles, et traduction des options en arguments yt-dlp |
 | `Claude.swift` | Appels à l'API Claude (suggestions, fiches des films et séries) et stockage de la clé dans le Trousseau |
 | `Stores.swift` | Bibliothèque, file de téléchargements, état de l'app |
+| `Lang.swift` | Langue de l'interface (français ou anglais, selon le Mac) et fonction `L()`, qui lit `Resources/en.lproj` |
 | `Categories.swift` | Catalogue des catégories (thèmes et chaînes), onglet et page d'une catégorie |
 | `Browse.swift` | Accueil, rangées, recherche, bibliothèque, téléchargements |
 | `Detail.swift` | Fiche d'une vidéo et options de téléchargement |

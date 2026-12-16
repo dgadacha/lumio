@@ -15,23 +15,23 @@ struct SkipSegment: Identifiable, Hashable {
     /// Bouton proposé quand on regarde le passage au lieu de le sauter.
     var skipTitle: String {
         switch category {
-        case "sponsor": return "Passer le sponsor"
-        case "selfpromo": return "Passer l'autopromotion"
-        case "interaction": return "Passer le rappel d'abonnement"
-        case "intro": return "Passer l'intro"
-        case "outro": return "Passer le générique de fin"
-        default: return "Passer ce passage"
+        case "sponsor": return L("Passer le sponsor")
+        case "selfpromo": return L("Passer l'autopromotion")
+        case "interaction": return L("Passer le rappel d'abonnement")
+        case "intro": return L("Passer l'intro")
+        case "outro": return L("Passer le générique de fin")
+        default: return L("Passer ce passage")
         }
     }
 
     var label: String {
         switch category {
-        case "sponsor": return "Sponsor passé"
-        case "selfpromo": return "Autopromotion passée"
-        case "interaction": return "Rappel d'abonnement passé"
-        case "intro": return "Intro passée"
-        case "outro": return "Générique de fin passé"
-        default: return "Passage passé"
+        case "sponsor": return L("Sponsor passé")
+        case "selfpromo": return L("Autopromotion passée")
+        case "interaction": return L("Rappel d'abonnement passé")
+        case "intro": return L("Intro passée")
+        case "outro": return L("Générique de fin passé")
+        default: return L("Passage passé")
         }
     }
 }

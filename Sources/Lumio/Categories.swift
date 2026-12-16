@@ -41,85 +41,107 @@ struct Category: Identifiable, Hashable {
         let base = "https://www.youtube.com/@\(handle)"
         return Category(
             id: "chaine-\(handle.lowercased())", name: name, tagline: tagline, symbol: symbol, hue: hue, isChannel: true,
-            rows: [Row(title: "Dernières vidéos", query: "\(base)/videos")] + extra.map { Row(title: $0.0, query: $0.1) }
+            rows: [Row(title: L("Dernières vidéos"), query: "\(base)/videos")] + extra.map { Row(title: $0.0, query: $0.1) }
         )
     }
 
+    /// Requête d'une rangée par défaut : YouTube est interrogé dans la langue de l'interface.
+    private static func q(_ french: String, _ english: String) -> String { Lang.isFrench ? french : english }
+
     static let themes: [Category] = [
-        theme("documentaires", "Documentaires", "Le monde tel qu'il est, en long format.", "globe.europe.africa.fill", 0.38, [
-            ("Nature et vie sauvage", "documentaire animalier complet"),
-            ("Enquêtes et société", "documentaire société enquête complet"),
-            ("Grands récits d'histoire", "documentaire histoire complet"),
-            ("Sciences", "documentaire science complet"),
+        theme("documentaires", L("Documentaires"), L("Le monde tel qu'il est, en long format."), "globe.europe.africa.fill", 0.38, [
+            (L("Nature et vie sauvage"), q("documentaire animalier complet", "full wildlife documentary")),
+            (L("Enquêtes et société"), q("documentaire société enquête complet", "full investigative documentary")),
+            (L("Grands récits d'histoire"), q("documentaire histoire complet", "full history documentary")),
+            (L("Sciences"), q("documentaire science complet", "full science documentary")),
         ]),
-        theme("science", "Science et espace", "Comprendre l'univers, de l'atome aux galaxies.", "sparkles", 0.62, [
-            ("Exploration spatiale", "documentaire espace univers"),
-            ("Vulgarisation", "vulgarisation scientifique"),
-            ("Physique et mathématiques", "physique mathématiques expliquées"),
-            ("Le vivant", "biologie évolution documentaire"),
+        theme("science", L("Science et espace"), L("Comprendre l'univers, de l'atome aux galaxies."), "sparkles", 0.62, [
+            (L("Exploration spatiale"), q("documentaire espace univers", "space universe documentary")),
+            (L("Vulgarisation"), q("vulgarisation scientifique", "science explained")),
+            (L("Physique et mathématiques"), q("physique mathématiques expliquées", "physics mathematics explained")),
+            (L("Le vivant"), q("biologie évolution documentaire", "biology evolution documentary")),
         ]),
-        theme("histoire", "Histoire", "Les époques, les empires et ceux qui les ont faits.", "building.columns.fill", 0.09, [
-            ("Antiquité", "documentaire antiquité rome égypte"),
-            ("Moyen Âge", "documentaire moyen âge"),
-            ("XXe siècle", "documentaire histoire xxe siècle"),
-            ("Civilisations disparues", "documentaire civilisations disparues archéologie"),
+        theme("histoire", L("Histoire"), L("Les époques, les empires et ceux qui les ont faits."), "building.columns.fill", 0.09, [
+            (L("Antiquité"), q("documentaire antiquité rome égypte", "ancient rome egypt documentary")),
+            (L("Moyen Âge"), q("documentaire moyen âge", "middle ages documentary")),
+            (L("XXe siècle"), q("documentaire histoire xxe siècle", "20th century history documentary")),
+            (L("Civilisations disparues"), q("documentaire civilisations disparues archéologie", "lost civilizations archaeology documentary")),
         ]),
-        theme("cinema", "Cinéma et séries", "Avant, pendant et après la séance.", "film.fill", 0.98, [
-            ("Bandes-annonces", "bande annonce officielle vf"),
-            ("Analyses de films", "analyse de film"),
-            ("Courts métrages", "court métrage primé"),
-            ("Dans les coulisses", "making of film tournage"),
+        theme("cinema", L("Cinéma et séries"), L("Avant, pendant et après la séance."), "film.fill", 0.98, [
+            (L("Bandes-annonces"), q("bande annonce officielle vf", "official trailer")),
+            (L("Analyses de films"), q("analyse de film", "film analysis video essay")),
+            (L("Courts métrages"), q("court métrage primé", "award winning short film")),
+            (L("Dans les coulisses"), q("making of film tournage", "making of film behind the scenes")),
         ]),
-        theme("musique", "Musique live", "Concerts, sessions et scènes du monde entier.", "music.mic", 0.80, [
-            ("Concerts complets", "concert live complet"),
-            ("Sessions acoustiques", "live session acoustique"),
-            ("Classique", "concert orchestre symphonique"),
-            ("Jazz", "jazz live concert"),
+        theme("musique", L("Musique live"), L("Concerts, sessions et scènes du monde entier."), "music.mic", 0.80, [
+            (L("Concerts complets"), q("concert live complet", "full live concert")),
+            (L("Sessions acoustiques"), q("live session acoustique", "acoustic live session")),
+            (L("Classique"), q("concert orchestre symphonique", "symphony orchestra concert")),
+            (L("Jazz"), q("jazz live concert", "jazz live concert")),
         ]),
-        theme("voyage", "Voyage et évasion", "Partir loin sans quitter le canapé.", "airplane", 0.53, [
-            ("Vues du ciel", "voyage 4k drone"),
-            ("Carnets de route", "carnet de voyage documentaire"),
-            ("Randonnée et grands espaces", "randonnée trek film"),
-            ("Voyages en train", "voyage en train documentaire"),
+        theme("voyage", L("Voyage et évasion"), L("Partir loin sans quitter le canapé."), "airplane", 0.53, [
+            (L("Vues du ciel"), q("voyage 4k drone", "travel 4k drone")),
+            (L("Carnets de route"), q("carnet de voyage documentaire", "travel documentary")),
+            (L("Randonnée et grands espaces"), q("randonnée trek film", "hiking trek film")),
+            (L("Voyages en train"), q("voyage en train documentaire", "train journey documentary")),
         ]),
-        theme("cuisine", "Cuisine", "Des gestes de chef aux cuisines de rue.", "fork.knife", 0.06, [
-            ("Recettes de chefs", "recette de chef"),
-            ("Cuisines du monde", "cuisine du monde documentaire"),
-            ("Pâtisserie", "pâtisserie technique chef"),
-            ("Cuisine de rue", "street food documentaire"),
+        theme("cuisine", L("Cuisine"), L("Des gestes de chef aux cuisines de rue."), "fork.knife", 0.06, [
+            (L("Recettes de chefs"), q("recette de chef", "chef recipe")),
+            (L("Cuisines du monde"), q("cuisine du monde documentaire", "world cuisine documentary")),
+            (L("Pâtisserie"), q("pâtisserie technique chef", "pastry chef technique")),
+            (L("Cuisine de rue"), q("street food documentaire", "street food documentary")),
         ]),
-        theme("tech", "Tech et numérique", "Les machines, le code et ce qu'ils changent.", "cpu.fill", 0.58, [
-            ("Tests et nouveautés", "test high-tech"),
-            ("L'informatique expliquée", "informatique expliquée"),
-            ("Intelligence artificielle", "intelligence artificielle explication"),
-            ("Rétro-informatique", "rétro informatique histoire ordinateur"),
+        theme("tech", L("Tech et numérique"), L("Les machines, le code et ce qu'ils changent."), "cpu.fill", 0.58, [
+            (L("Tests et nouveautés"), q("test high-tech", "tech review")),
+            (L("L'informatique expliquée"), q("informatique expliquée", "computer science explained")),
+            (L("Intelligence artificielle"), q("intelligence artificielle explication", "artificial intelligence explained")),
+            (L("Rétro-informatique"), q("rétro informatique histoire ordinateur", "retro computing computer history")),
         ]),
-        theme("sport", "Sport et aventure", "L'effort, le risque et les grands exploits.", "figure.climbing", 0.30, [
-            ("Documentaires sportifs", "documentaire sport complet"),
-            ("Montagne et alpinisme", "film alpinisme escalade"),
-            ("Mer et voile", "documentaire voile course au large"),
-            ("Exploits et records", "exploit sportif documentaire"),
+        theme("sport", L("Sport et aventure"), L("L'effort, le risque et les grands exploits."), "figure.climbing", 0.30, [
+            (L("Documentaires sportifs"), q("documentaire sport complet", "full sports documentary")),
+            (L("Montagne et alpinisme"), q("film alpinisme escalade", "mountaineering climbing film")),
+            (L("Mer et voile"), q("documentaire voile course au large", "offshore sailing race documentary")),
+            (L("Exploits et records"), q("exploit sportif documentaire", "greatest sporting feats documentary")),
         ]),
-        theme("jeux", "Jeux vidéo", "L'histoire, la technique et la passion du jeu.", "gamecontroller.fill", 0.74, [
-            ("Histoire du jeu vidéo", "histoire du jeu vidéo documentaire"),
-            ("Création de jeux", "making of jeu vidéo développement"),
-            ("Speedrun", "speedrun commenté"),
-            ("Rétrogaming", "rétrogaming documentaire"),
+        theme("jeux", L("Jeux vidéo"), L("L'histoire, la technique et la passion du jeu."), "gamecontroller.fill", 0.74, [
+            (L("Histoire du jeu vidéo"), q("histoire du jeu vidéo documentaire", "video game history documentary")),
+            (L("Création de jeux"), q("making of jeu vidéo développement", "making of video game development")),
+            (L("Speedrun"), q("speedrun commenté", "speedrun commentary")),
+            (L("Rétrogaming"), q("rétrogaming documentaire", "retro gaming documentary")),
         ]),
-        theme("arts", "Arts et culture", "Peinture, architecture, littérature et idées.", "paintpalette.fill", 0.90, [
-            ("Histoire de l'art", "histoire de l'art documentaire"),
-            ("Architecture", "architecture documentaire"),
-            ("Littérature et idées", "conférence littérature philosophie"),
-            ("Portraits d'artistes", "portrait artiste documentaire"),
+        theme("arts", L("Arts et culture"), L("Peinture, architecture, littérature et idées."), "paintpalette.fill", 0.90, [
+            (L("Histoire de l'art"), q("histoire de l'art documentaire", "art history documentary")),
+            (L("Architecture"), q("architecture documentaire", "architecture documentary")),
+            (L("Littérature et idées"), q("conférence littérature philosophie", "literature philosophy lecture")),
+            (L("Portraits d'artistes"), q("portrait artiste documentaire", "artist portrait documentary")),
         ]),
-        theme("humour", "Humour", "Spectacles, sketchs et seuls-en-scène.", "theatermasks.fill", 0.13, [
-            ("Spectacles complets", "spectacle humoriste complet"),
-            ("Sketchs", "sketch humour"),
-            ("Stand-up", "stand up français"),
+        theme("humour", L("Humour"), L("Spectacles, sketchs et seuls-en-scène."), "theatermasks.fill", 0.13, [
+            (L("Spectacles complets"), q("spectacle humoriste complet", "full stand-up comedy special")),
+            (L("Sketchs"), q("sketch humour", "comedy sketch")),
+            (L("Stand-up"), q("stand up français", "stand up comedy")),
         ]),
     ]
 
-    static let channels: [Category] = [
+    /// Chaînes proposées d'office : francophones en français, anglophones sinon.
+    static let channels: [Category] = Lang.isFrench ? frenchChannels : englishChannels
+
+    private static let englishChannels: [Category] = [
+        channel("DWDocumentary", "DW Documentary", "Documentaries from around the world.", "tv.fill", 0.05, extra: [
+            ("History", "dw documentary history"),
+            ("Science and technology", "dw documentary science technology"),
+            ("Society", "dw documentary society"),
+        ]),
+        channel("TED", "TED", "Talks on ideas, science and culture.", "books.vertical.fill", 0.76),
+        channel("Vox", "Vox", "Explainers and video investigations.", "newspaper.fill", 0.60),
+        channel("NatGeo", "National Geographic", "The world in pictures.", "globe", 0.56),
+        channel("NASA", "NASA", "Space exploration, told by those who do it.", "atom", 0.50),
+        channel("veritasium", "Veritasium", "Surprising science, explained.", "lightbulb.fill", 0.15),
+        channel("crashcourse", "CrashCourse", "History, science and more, one lesson at a time.", "scroll.fill", 0.08),
+        channel("bbcearth", "BBC Earth", "The living world, up close.", "leaf.fill", 0.36),
+        channel("BlenderStudio", "Blender Studio", "Open animated films and how they are made.", "cube.transparent.fill", 0.07),
+    ]
+
+    private static let frenchChannels: [Category] = [
         channel("arte", "ARTE", "La chaîne culturelle européenne.", "tv.fill", 0.05, extra: [
             ("Documentaires", "arte documentaire complet"),
             ("Concerts", "arte concert live"),
@@ -140,8 +162,8 @@ struct Category: Identifiable, Hashable {
     /// Page d'une chaîne YouTube quelconque, suivie ou non ; la teinte découle de son identifiant, donc reste stable.
     static func followed(_ channel: FollowedChannel) -> Category {
         let hue = Double(channel.id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) % 360 }) / 360
-        return Category(id: "abo-\(channel.id)", name: channel.name, tagline: "Chaîne YouTube", symbol: "person.crop.rectangle.stack.fill",
-                        hue: hue, isChannel: true, rows: [Row(title: "Dernières vidéos", query: channel.videosURL)],
+        return Category(id: "abo-\(channel.id)", name: channel.name, tagline: L("Chaîne YouTube"), symbol: "person.crop.rectangle.stack.fill",
+                        hue: hue, isChannel: true, rows: [Row(title: L("Dernières vidéos"), query: channel.videosURL)],
                         channelID: channel.id)
     }
 }
@@ -152,9 +174,9 @@ struct CategoriesView: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
-        PageScaffold(title: "Catégories", subtitle: "Explorez par thème ou par chaîne.") {
-            section("Thèmes", Category.themes)
-            section("Chaînes", Category.channels)
+        PageScaffold(title: L("Catégories"), subtitle: L("Explorez par thème ou par chaîne.")) {
+            section(L("Thèmes"), Category.themes)
+            section(L("Chaînes"), Category.channels)
         }
     }
 
@@ -188,7 +210,7 @@ struct CategoryTile: View {
                     .offset(x: 14, y: 16)
                 VStack(alignment: .leading, spacing: 3) {
                     if category.isChannel {
-                        Text("CHAÎNE").font(.system(size: 9.5, weight: .heavy)).kerning(1.6).opacity(0.75)
+                        Text(L("CHAÎNE")).font(.system(size: 9.5, weight: .heavy)).kerning(1.6).opacity(0.75)
                     }
                     Text(category.name)
                         .font(.system(size: 18, weight: .heavy))
@@ -225,11 +247,11 @@ struct CategoryView: View {
         let hits = state.similarChannels[channelID] ?? []
         if !hits.isEmpty || state.similarLoading.contains(channelID) || state.similarErrors[channelID] != nil {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Chaînes similaires").font(.system(size: 19, weight: .bold))
+                Text(L("Chaînes similaires")).font(.system(size: 19, weight: .bold))
                 if !hits.isEmpty {
                     ChannelIdeasRow(hits: hits)
                 } else if state.similarLoading.contains(channelID) {
-                    Text("Claude cherche des chaînes proches, puis Lumio les vérifie sur YouTube…")
+                    Text(L("Claude cherche des chaînes proches, puis Lumio les vérifie sur YouTube…"))
                         .font(.system(size: 13)).foregroundStyle(Theme.dim)
                 } else if let error = state.similarErrors[channelID] {
                     Text(error).font(.system(size: 13)).foregroundStyle(Theme.dim)
@@ -270,9 +292,9 @@ struct CategoryView: View {
                     }
                 } else if rows.isEmpty, let error = state.categoryErrors[category.id] {
                     // Seulement après un échec réel : avant le premier chargement, la page reste vide.
-                    EmptyState(symbol: "wifi.slash", title: "Catégorie indisponible",
+                    EmptyState(symbol: "wifi.slash", title: L("Catégorie indisponible"),
                                message: error,
-                               actionTitle: "Réessayer") { Task { await state.loadCategory(category, force: true) } }
+                               actionTitle: L("Réessayer")) { Task { await state.loadCategory(category, force: true) } }
                 }
             }
             .padding(.bottom, 60)
@@ -302,7 +324,7 @@ struct CategoryView: View {
             VStack(alignment: .leading, spacing: 10) {
                 // Retour à la page d'où l'on vient (recherche, accueil…), sinon à la liste des catégories.
                 Button { if state.canGoBack { state.goBack() } else { state.category = nil } } label: {
-                    Label(state.canGoBack ? "Retour" : "Catégories", systemImage: "chevron.left")
+                    Label(state.canGoBack ? L("Retour") : L("Catégories"), systemImage: "chevron.left")
                         .font(.system(size: 12.5, weight: .bold))
                         .foregroundStyle(.white.opacity(0.85))
                         .contentShape(Rectangle())
@@ -322,22 +344,22 @@ struct CategoryView: View {
                         .shadow(color: .black.opacity(0.6), radius: 10, y: 2)
                 }
                 HStack(spacing: 14) {
-                    Text([category.tagline, art?.followers.map { Fmt.views($0).replacingOccurrences(of: " vues", with: " abonnés") }]
+                    Text([category.tagline, art?.followers.map { Fmt.followers($0) }]
                         .compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(.white.opacity(0.85))
                     if let channelID = category.channelID {
                         let following = subscriptions.isFollowing(channelID)
-                        Button(following ? "Abonné" : "S'abonner") { state.toggleFollow(id: channelID, name: category.name) }
+                        Button(following ? L("Abonné") : L("S'abonner")) { state.toggleFollow(id: channelID, name: category.name) }
                             .buttonStyle(.plain)
                             .font(.system(size: 12, weight: .bold))
                             .padding(.horizontal, 12).padding(.vertical, 5)
                             .foregroundStyle(following ? Color.white : Color.black)
                             .background(following ? Color.white.opacity(0.16) : Color.white, in: Capsule())
-                        IdeaButton(title: "Chaînes similaires", busy: state.similarLoading.contains(channelID)) {
+                        IdeaButton(title: L("Chaînes similaires"), busy: state.similarLoading.contains(channelID)) {
                             Task { await state.loadSimilar(channelID: channelID, name: category.name, force: state.similarChannels[channelID] != nil) }
                         }
-                        .help("Demander à Claude des chaînes proches de celle-ci")
+                        .help(L("Demander à Claude des chaînes proches de celle-ci"))
                     }
                 }
             }

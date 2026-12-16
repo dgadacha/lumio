@@ -1,0 +1,7 @@
+/* Messages système en français ; l'anglais est dans Info.plist. */
+
+"NSDownloadsFolderUsageDescription" = "Lumio parcourt ce dossier pour y repérer vos films et séries. Les fichiers sont seulement lus.";
+"NSDesktopFolderUsageDescription" = "Lumio parcourt ce dossier pour y repérer vos films et séries. Les fichiers sont seulement lus.";
+"NSDocumentsFolderUsageDescription" = "Lumio parcourt ce dossier pour y repérer vos films et séries. Les fichiers sont seulement lus.";
+"NSRemovableVolumesUsageDescription" = "Lumio parcourt ce disque pour y repérer vos films et séries. Les fichiers sont seulement lus.";
+"NSNetworkVolumesUsageDescription" = "Lumio parcourt ce volume pour y repérer vos films et séries. Les fichiers sont seulement lus.";

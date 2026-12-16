@@ -19,21 +19,26 @@
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>CFBundleDevelopmentRegion</key>
-    <string>fr</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>fr</string>
+    </array>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.video</string>
     <key>NSDownloadsFolderUsageDescription</key>
-    <string>Lumio parcourt ce dossier pour y repérer vos films et séries. Les fichiers sont seulement lus.</string>
+    <string>Lumio scans this folder to find your movies and shows. Files are only read.</string>
     <key>NSDesktopFolderUsageDescription</key>
-    <string>Lumio parcourt ce dossier pour y repérer vos films et séries. Les fichiers sont seulement lus.</string>
+    <string>Lumio scans this folder to find your movies and shows. Files are only read.</string>
     <key>NSDocumentsFolderUsageDescription</key>
-    <string>Lumio parcourt ce dossier pour y repérer vos films et séries. Les fichiers sont seulement lus.</string>
+    <string>Lumio scans this folder to find your movies and shows. Files are only read.</string>
     <key>NSRemovableVolumesUsageDescription</key>
-    <string>Lumio parcourt ce disque pour y repérer vos films et séries. Les fichiers sont seulement lus.</string>
+    <string>Lumio scans this disk to find your movies and shows. Files are only read.</string>
     <key>NSNetworkVolumesUsageDescription</key>
-    <string>Lumio parcourt ce volume pour y repérer vos films et séries. Les fichiers sont seulement lus.</string>
+    <string>Lumio scans this volume to find your movies and shows. Files are only read.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>

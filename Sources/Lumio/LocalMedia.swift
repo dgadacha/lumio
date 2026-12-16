@@ -121,10 +121,10 @@ enum LocalMediaError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .missingTools: return "ffmpeg est introuvable. Installez-le avec Homebrew : brew install ffmpeg"
-        case .missingFile: return "Le fichier n'existe plus à cet emplacement. Relancez l'analyse des dossiers."
-        case .noSpace(let needed): return "Espace disque insuffisant pour préparer la lecture (\(Fmt.bytes(needed)) nécessaires)."
-        case .conversionFailed(let message): return "Préparation impossible : \(message)"
+        case .missingTools: return L("ffmpeg est introuvable. Installez-le avec Homebrew : brew install ffmpeg")
+        case .missingFile: return L("Le fichier n'existe plus à cet emplacement. Relancez l'analyse des dossiers.")
+        case .noSpace(let needed): return L("Espace disque insuffisant pour préparer la lecture ({0} nécessaires).", Fmt.bytes(needed))
+        case .conversionFailed(let message): return L("Préparation impossible : {0}", message)
         }
     }
 }
@@ -182,7 +182,7 @@ enum MediaPreparer {
                 try Task.checkCancellation()
                 guard result.status == 0 else {
                     try? FileManager.default.removeItem(at: partial)
-                    throw LocalMediaError.conversionFailed(result.err.split(separator: "\n").last.map(String.init) ?? "erreur ffmpeg")
+                    throw LocalMediaError.conversionFailed(result.err.split(separator: "\n").last.map(String.init) ?? L("erreur ffmpeg"))
                 }
                 try? FileManager.default.moveItem(at: partial, to: target)
             } else {
@@ -233,7 +233,7 @@ enum MediaPreparer {
                 guard result?.status == 0 else { continue }
             }
             // Plusieurs pistes partagent souvent la même langue : le titre de la piste les distingue.
-            let language = track.language.map(Fmt.language) ?? "Piste \(found.count + 1)"
+            let language = track.language.map(Fmt.language) ?? L("Piste {0}", found.count + 1)
             let label = track.title.map { "\(language) — \($0)" } ?? language
             found.append(PlayerSubtitle(code: "\(track.language ?? "und")-\(track.index)", label: label, url: file))
         }
@@ -541,11 +541,11 @@ final class LocalLibrary: ObservableObject {
             // Dernier épisode vu jusqu'au bout : la série est terminée, plus rien à reprendre.
             if positions[episode.path]?.finished == true { continue }
             let shown = positions[episode.path] ?? LocalPosition(position: 0, duration: 0, date: latest.date)
-            rows.append((series.title, "S\(episode.season) : É\(episode.number)", episode.path,
+            rows.append((series.title, L("S{0} : É{1}", episode.season, episode.number), episode.path,
                          LocalPosition(position: shown.position, duration: shown.duration, date: latest.date)))
         }
         for movie in catalog.movies {
-            if let position = positions[movie.path], !position.finished { rows.append((movie.title, "Film", movie.path, position)) }
+            if let position = positions[movie.path], !position.finished { rows.append((movie.title, L("Film"), movie.path, position)) }
         }
         return rows.sorted { $0.3.date > $1.3.date }.map { (title: $0.0, detail: $0.1, path: $0.2, position: $0.3) }
     }

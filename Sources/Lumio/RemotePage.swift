@@ -5,9 +5,55 @@ import Foundation
 // Les textes venus de l'app sont toujours posés avec textContent, jamais interprétés.
 
 enum RemotePage {
+    /// Texte prêt à être posé dans le HTML, comme contenu ou comme valeur d'attribut.
+    private static func h(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&#39;")
+    }
+
+    /// Textes utilisés par le script, sous forme d'objet JavaScript. Tout y est échappé : une
+    /// apostrophe, un guillemet ou un « < » dans une traduction ne peut ni casser le script ni en sortir.
+    private static let scriptTexts: String = {
+        let texts: [String: String] = [
+            "gateMissing": L("Lien incomplet"),
+            "gateMissingText": L("Scannez le QR code affiché par Lumio pour relier ce téléphone."),
+            "gateExpired": L("Lien expiré"),
+            "gateExpiredText": L("Ce téléphone n'est plus relié. Scannez le nouveau QR code affiché par Lumio."),
+            "connected": L("Connecté"),
+            "offline": L("Lumio ne répond pas"),
+            "notSent": L("Commande non transmise"),
+            "preparing": L("Préparation de la lecture…"),
+            "idle": L("Choisissez une vidéo avec la croix ou dans « Parcourir »."),
+            "skippedBack": L("{0} · Revenir"),
+            "tvExit": L("Quitter le mode TV"),
+            "tvMode": L("Mode TV"),
+            "searchHint": L("Cherchez une vidéo : elle se lancera sur l'écran de Lumio."),
+            "noResults": L("Aucun résultat."),
+            "noSubs": L("Aucune vidéo de vos abonnements pour l'instant."),
+            "queueEmpty": L("La file d'attente est vide. Touchez + sur une vidéo pour l'y ajouter."),
+            "laterEmpty": L("Rien dans « À regarder plus tard »."),
+            "playAll": L("Tout lire"),
+            "starting": L("Lancement sur l'écran…"),
+            "unqueue": L("Retirer de la file d'attente"),
+            "enqueue": L("Ajouter à la file d'attente"),
+            "queued": L("Ajoutée à la file ({0})"),
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: texts, options: [.sortedKeys]),
+              let json = String(data: data, encoding: .utf8) else { return "{}" }
+        return json
+            .replacingOccurrences(of: "<", with: "\\u003c")
+            .replacingOccurrences(of: ">", with: "\\u003e")
+            .replacingOccurrences(of: "&", with: "\\u0026")
+            .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+    }()
+
     static let html = #"""
 <!doctype html>
-<html lang="fr">
+<html lang="\#(Lang.current.rawValue)">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -15,7 +61,7 @@ enum RemotePage {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Lumio">
-<title>Lumio · Télécommande</title>
+<title>\#(h(L("Lumio · Télécommande")))</title>
 <style>
 :root{--bg:#0b0b0d;--s1:#17171a;--s2:#232328;--s3:#2f2f36;--line:rgba(255,255,255,.08);--txt:#fff;--dim:rgba(255,255,255,.62);--faint:rgba(255,255,255,.38);--acc:#fa3c20}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -123,7 +169,7 @@ nav button.sel{color:#fff}
 <div id="app">
   <header>
     <div class="brand">LUMIO</div>
-    <div class="status off" id="status"><i></i><span id="statusText">Connexion…</span></div>
+    <div class="status off" id="status"><i></i><span id="statusText">\#(h(L("Connexion…")))</span></div>
   </header>
 
   <main>
@@ -138,71 +184,71 @@ nav button.sel{color:#fff}
           <div class="sub" id="sub"></div>
         </div>
         <div>
-          <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
+          <input type="range" id="seek" min="0" max="1000" value="0" aria-label="\#(h(L("Position")))">
           <div class="times"><span id="tNow">0:00</span><span id="tLeft">0:00</span></div>
         </div>
         <div class="transport">
-          <button class="tb" data-c="seekby" data-v="-10" aria-label="Reculer de 10 secondes"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M4 4v5h5"/><path d="M4.6 9A8 8 0 1 1 4 13"/><text x="12" y="16" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text></svg></button>
-          <button class="tb main" id="play" data-c="toggle" aria-label="Lecture ou pause"><svg class="f" width="30" height="30" viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7z"/></svg></button>
-          <button class="tb" data-c="seekby" data-v="10" aria-label="Avancer de 10 secondes"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M20 4v5h-5"/><path d="M19.4 9A8 8 0 1 0 20 13"/><text x="12" y="16" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text></svg></button>
-          <button class="tb" id="next" data-c="next" aria-label="Vidéo suivante"><svg class="f" width="28" height="28" viewBox="0 0 24 24"><path d="M6 5v14l10-7zM17 5h2v14h-2z"/></svg></button>
+          <button class="tb" data-c="seekby" data-v="-10" aria-label="\#(h(L("Reculer de 10 secondes")))"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M4 4v5h5"/><path d="M4.6 9A8 8 0 1 1 4 13"/><text x="12" y="16" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text></svg></button>
+          <button class="tb main" id="play" data-c="toggle" aria-label="\#(h(L("Lecture ou pause")))"><svg class="f" width="30" height="30" viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7z"/></svg></button>
+          <button class="tb" data-c="seekby" data-v="10" aria-label="\#(h(L("Avancer de 10 secondes")))"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M20 4v5h-5"/><path d="M19.4 9A8 8 0 1 0 20 13"/><text x="12" y="16" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">10</text></svg></button>
+          <button class="tb" id="next" data-c="next" aria-label="\#(h(L("Vidéo suivante")))"><svg class="f" width="28" height="28" viewBox="0 0 24 24"><path d="M6 5v14l10-7zM17 5h2v14h-2z"/></svg></button>
         </div>
         <button class="unskip" id="unskip" data-c="unskip" hidden></button>
         <div class="volume">
-          <button data-c="mute" aria-label="Couper le son"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z" class="f" fill="currentColor"/><path id="volWave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
-          <input type="range" class="vol" id="vol" min="0" max="100" value="100" aria-label="Volume">
+          <button data-c="mute" aria-label="\#(h(L("Couper le son")))"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z" class="f" fill="currentColor"/><path id="volWave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+          <input type="range" class="vol" id="vol" min="0" max="100" value="100" aria-label="\#(h(L("Volume")))">
         </div>
-        <button class="ghost" data-c="close">Arrêter la lecture</button>
+        <button class="ghost" data-c="close">\#(h(L("Arrêter la lecture")))</button>
       </div>
 
-      <div class="idle" id="idle"><b>Rien en lecture</b><span id="idleText">Choisissez une vidéo avec la croix ou dans « Parcourir ».</span></div>
+      <div class="idle" id="idle"><b>\#(h(L("Rien en lecture")))</b><span id="idleText">\#(h(L("Choisissez une vidéo avec la croix ou dans « Parcourir ».")))</span></div>
 
       <div class="pad">
-        <button class="u" data-k="up" aria-label="Haut"><svg width="30" height="30" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
-        <button class="l" data-k="left" aria-label="Gauche"><svg width="30" height="30" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-        <button class="ok" data-k="ok">OK</button>
-        <button class="r" data-k="right" aria-label="Droite"><svg width="30" height="30" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
-        <button class="d" data-k="down" aria-label="Bas"><svg width="30" height="30" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button class="u" data-k="up" aria-label="\#(h(L("Haut")))"><svg width="30" height="30" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+        <button class="l" data-k="left" aria-label="\#(h(L("Gauche")))"><svg width="30" height="30" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button class="ok" data-k="ok">\#(h(L("OK")))</button>
+        <button class="r" data-k="right" aria-label="\#(h(L("Droite")))"><svg width="30" height="30" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button class="d" data-k="down" aria-label="\#(h(L("Bas")))"><svg width="30" height="30" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
       </div>
 
       <div class="keys">
-        <button class="key" data-k="back"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Retour</button>
-        <button class="key" data-c="scroll" data-v="-0.8" data-repeat><svg width="18" height="18" viewBox="0 0 24 24"><path d="m6 11 6-6 6 6M6 19l6-6 6 6"/></svg>Page</button>
-        <button class="key" data-c="scroll" data-v="0.8" data-repeat><svg width="18" height="18" viewBox="0 0 24 24"><path d="m6 5 6 6 6-6M6 13l6 6 6-6"/></svg>Page</button>
+        <button class="key" data-k="back"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>\#(h(L("Retour")))</button>
+        <button class="key" data-c="scroll" data-v="-0.8" data-repeat><svg width="18" height="18" viewBox="0 0 24 24"><path d="m6 11 6-6 6 6M6 19l6-6 6 6"/></svg>\#(h(L("Page")))</button>
+        <button class="key" data-c="scroll" data-v="0.8" data-repeat><svg width="18" height="18" viewBox="0 0 24 24"><path d="m6 5 6 6 6-6M6 13l6 6 6-6"/></svg>\#(h(L("Page")))</button>
       </div>
 
-      <div class="label">ALLER À</div>
+      <div class="label">\#(h(L("ALLER À")))</div>
       <div class="chips" id="tabs">
-        <button class="chip" data-tab="home">Accueil</button>
-        <button class="chip" data-tab="subscriptions">Abonnements</button>
-        <button class="chip" data-tab="categories">Catégories</button>
-        <button class="chip" data-tab="local">Films et séries</button>
-        <button class="chip" data-tab="library">Bibliothèque</button>
-        <button class="chip" data-tab="downloads">Téléchargements</button>
+        <button class="chip" data-tab="home">\#(h(L("Accueil")))</button>
+        <button class="chip" data-tab="subscriptions">\#(h(L("Abonnements")))</button>
+        <button class="chip" data-tab="categories">\#(h(L("Catégories")))</button>
+        <button class="chip" data-tab="local">\#(h(L("Films et séries")))</button>
+        <button class="chip" data-tab="library">\#(h(L("Bibliothèque")))</button>
+        <button class="chip" data-tab="downloads">\#(h(L("Téléchargements")))</button>
       </div>
       <div class="keys" style="grid-template-columns:1fr">
-        <button class="key" id="tv" data-c="tv"><svg width="18" height="18" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span id="tvText">Mode TV</span></button>
+        <button class="key" id="tv" data-c="tv"><svg width="18" height="18" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span id="tvText">\#(h(L("Mode TV")))</span></button>
       </div>
     </section>
 
     <section id="viewBrowse" hidden>
       <form class="search" id="searchForm" action="#">
         <svg width="18" height="18" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" placeholder="Titres, chaînes ou lien">
+        <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" placeholder="\#(h(L("Titres, chaînes ou lien")))">
       </form>
       <div class="seg" id="seg">
-        <button data-list="results" class="sel">Résultats</button>
-        <button data-list="subs">Abonnements</button>
-        <button data-list="later">Plus tard</button>
-        <button data-list="queue">File</button>
+        <button data-list="results" class="sel">\#(h(L("Résultats")))</button>
+        <button data-list="subs">\#(h(L("Abonnements")))</button>
+        <button data-list="later">\#(h(L("Plus tard")))</button>
+        <button data-list="queue">\#(h(L("File")))</button>
       </div>
       <div class="list" id="list"></div>
     </section>
   </main>
 
   <nav>
-    <button id="navRemote" class="sel"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2.2"/><path d="M12 14v.01M12 17.5v.01"/></svg>Télécommande</button>
-    <button id="navBrowse"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Parcourir</button>
+    <button id="navRemote" class="sel"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2.2"/><path d="M12 14v.01M12 17.5v.01"/></svg>\#(h(L("Télécommande")))</button>
+    <button id="navBrowse"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>\#(h(L("Parcourir")))</button>
   </nav>
 </div>
 
@@ -213,6 +259,9 @@ nav button.sel{color:#fff}
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
+  // Textes de la page, dans la langue de Lumio.
+  var T = \#(scriptTexts);
+  function fmt(text, value) { return text.replace('{0}', function () { return String(value); }); }
   var KEY = 'lumio-remote-token';
   var token = '';
   try {
@@ -235,7 +284,7 @@ nav button.sel{color:#fff}
     $('gate').hidden = false;
   }
   if (!token) {
-    gate('Lien incomplet', 'Scannez le QR code affiché par Lumio pour relier ce téléphone.');
+    gate(T.gateMissing, T.gateMissingText);
     return;
   }
 
@@ -250,7 +299,7 @@ nav button.sel{color:#fff}
       if (response.status === 401) {
         try { localStorage.removeItem(KEY); } catch (e) {}
         clearTimeout(timer);
-        gate('Lien expiré', 'Ce téléphone n\'est plus relié. Scannez le nouveau QR code affiché par Lumio.');
+        gate(T.gateExpired, T.gateExpiredText);
         throw new Error('401');
       }
       if (!response.ok) throw new Error(String(response.status));
@@ -260,7 +309,7 @@ nav button.sel{color:#fff}
 
   function online(ok) {
     $('status').classList.toggle('off', !ok);
-    $('statusText').textContent = ok ? 'Connecté' : 'Lumio ne répond pas';
+    $('statusText').textContent = ok ? T.connected : T.offline;
   }
 
   function send(command, value) {
@@ -268,7 +317,7 @@ nav button.sel{color:#fff}
     var body = { c: command };
     if (value !== undefined) body.v = value;
     return api('/api/cmd', body).then(function (next) { failures = 0; online(true); render(next); return next; })
-      .catch(function (error) { if (error.message !== '401') toast('Commande non transmise'); });
+      .catch(function (error) { if (error.message !== '401') toast(T.notSent); });
   }
 
   function poll() {
@@ -303,7 +352,7 @@ nav button.sel{color:#fff}
     var player = next.player;
     $('now').hidden = !player;
     $('idle').hidden = !!player;
-    $('idleText').textContent = next.loading ? 'Préparation de la lecture…' : 'Choisissez une vidéo avec la croix ou dans « Parcourir ».';
+    $('idleText').textContent = next.loading ? T.preparing : T.idle;
     if (player) {
       $('title').textContent = player.title;
       $('sub').textContent = player.chapter ? player.channel + ' · ' + player.chapter : player.channel;
@@ -318,7 +367,7 @@ nav button.sel{color:#fff}
       $('next').disabled = !player.hasNext;
       $('unskip').hidden = !player.skipped && !player.skippable;
       $('unskip').dataset.c = player.skipped ? 'unskip' : 'skipnow';
-      if (player.skipped) $('unskip').textContent = player.skipped + ' · Revenir';
+      if (player.skipped) $('unskip').textContent = fmt(T.skippedBack, player.skipped);
       else if (player.skippable) $('unskip').textContent = player.skippable;
       $('volWave').style.display = player.volume > 0 ? '' : 'none';
       if (Date.now() - volTouched > 1500) { $('vol').value = Math.round((player.volume || 0) * 100); fill($('vol')); }
@@ -328,7 +377,7 @@ nav button.sel{color:#fff}
     var chips = $('tabs').children;
     for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('sel', !player && chips[i].dataset.tab === next.tab);
     $('tv').classList.toggle('lit', !!next.tv);
-    $('tvText').textContent = next.tv ? 'Quitter le mode TV' : 'Mode TV';
+    $('tvText').textContent = next.tv ? T.tvExit : T.tvMode;
     syncList();
   }
 
@@ -457,23 +506,23 @@ nav button.sel{color:#fff}
     if (listName === 'results') {
       if (state.search.busy) return message(null, true);
       if (state.search.error) return message(state.search.error);
-      if (!state.search.query) return message('Cherchez une vidéo : elle se lancera sur l\'écran de Lumio.');
+      if (!state.search.query) return message(T.searchHint);
     }
     var wanted = listName;
     api('/api/list?name=' + wanted).then(function (data) {
       if (wanted !== listName) return;
       if (!data.items.length) {
-        return message(wanted === 'results' ? 'Aucun résultat.' : wanted === 'subs' ? 'Aucune vidéo de vos abonnements pour l\'instant.'
-          : wanted === 'queue' ? 'La file d\'attente est vide. Touchez + sur une vidéo pour l\'y ajouter.' : 'Rien dans « À regarder plus tard ».');
+        return message(wanted === 'results' ? T.noResults : wanted === 'subs' ? T.noSubs
+          : wanted === 'queue' ? T.queueEmpty : T.laterEmpty);
       }
       var list = $('list');
       list.textContent = '';
       if (wanted === 'queue') {
         var all = document.createElement('button');
         all.className = 'qall';
-        all.textContent = 'Tout lire';
+        all.textContent = T.playAll;
         all.addEventListener('click', function () {
-          send('playqueue').then(function (next) { if (next) { toast('Lancement sur l\'écran…'); show('remote'); } });
+          send('playqueue').then(function (next) { if (next) { toast(T.starting); show('remote'); } });
         });
         list.appendChild(all);
       }
@@ -486,11 +535,11 @@ nav button.sel{color:#fff}
     var side = document.createElement('button');
     side.className = 'qb';
     side.textContent = queued ? '−' : '+';
-    side.setAttribute('aria-label', queued ? 'Retirer de la file d\'attente' : 'Ajouter à la file d\'attente');
+    side.setAttribute('aria-label', queued ? T.unqueue : T.enqueue);
     side.addEventListener('click', function () {
       send(queued ? 'unqueue' : 'queue', item.id).then(function (next) {
         if (!next) return;
-        if (queued) syncList(true); else toast('Ajoutée à la file (' + next.counts.queue + ')');
+        if (queued) syncList(true); else toast(fmt(T.queued, next.counts.queue));
       });
     });
     var button = document.createElement('button');
@@ -513,7 +562,7 @@ nav button.sel{color:#fff}
     text.appendChild(title); text.appendChild(meta);
     button.appendChild(thumb); button.appendChild(text);
     button.addEventListener('click', function () {
-      send('watch', item.id).then(function (next) { if (next) { toast('Lancement sur l\'écran…'); show('remote'); } });
+      send('watch', item.id).then(function (next) { if (next) { toast(T.starting); show('remote'); } });
     });
     line.appendChild(button); line.appendChild(side);
     return line;
