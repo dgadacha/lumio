@@ -221,6 +221,10 @@ footer strong { color: var(--dim); }
 footer a { color: var(--dim); }
 footer img { border-radius: 10px; }
 
+@media (min-width: 861px) {
+  .split:has(> .window:first-child) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
+
 @media (max-width: 860px) {
   section { padding-top: 60px; padding-bottom: 60px; }
   .nav nav { display: none; }

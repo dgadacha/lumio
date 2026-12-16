@@ -15,7 +15,7 @@ in the format of your choice to watch offline.
 ![yt-dlp engine](https://img.shields.io/badge/engine-yt--dlp-FA3C20)
 ![MIT license](https://img.shields.io/badge/license-MIT-1E1E22)
 
-<img src="docs/screenshots/en/home.jpg" alt="Lumio's home screen: featured banner and rows of videos">
+<img src="docs/screenshots/en/home.jpg" alt="Lumio's home screen: featured banner, followed channels in the sidebar and rows of videos">
 
 **[Manual: installing and getting started with Lumio](https://dgadacha.github.io/lumio/)** (in French)
 
@@ -175,7 +175,7 @@ resolution, engine) and **Storage** (*Stockage*: space breakdown, largest downlo
 
 ### Subscriptions and saved videos
 
-<img src="docs/screenshots/en/subscriptions.jpg" alt="My subscriptions tab: followed channels and their latest videos">
+<img src="docs/screenshots/en/subscriptions.jpg" alt="My subscriptions tab: channels sorted into categories, channels to discover and the latest videos">
 
 - **Subscriptions**: from a video's detail page or by right-clicking a card, subscribe to its
   channel. The **My subscriptions** tab brings together your channels (a click opens
@@ -215,6 +215,8 @@ started from the app, continues in that same small window.
 ### Suggestions by Claude (optional)
 
 <img src="docs/screenshots/en/ask.jpg" alt="The Ask the video panel: a question, Claude's answer and the moments to jump to">
+
+<img src="docs/screenshots/en/foryou.jpg" alt="Home with the “For you” rows suggested by Claude, each with the reason it is suggested">
 
 Lumio can ask [Claude](https://www.anthropic.com/claude) for three “For you” rows: two that
 build on your tastes, and one discovery. Each row says why it is being suggested to you.
@@ -451,5 +453,7 @@ without bundling them, remain subject to their own licenses.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org) do the heavy lifting.
 - Segments to skip: data from [SponsorBlock](https://sponsor.ajay.app), licensed under
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
-- The screenshots show films and videos from [Blender Studio](https://studio.blender.org),
+- Some screenshots show films and videos from [Blender Studio](https://studio.blender.org),
   including *CHARGE*, © Blender Foundation, released under a Creative Commons Attribution license.
+- The other screenshots show videos from various YouTube channels; titles and thumbnails belong to
+  their creators.
