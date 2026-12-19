@@ -386,7 +386,17 @@ final class PlayerModel: ObservableObject {
         self.media = media
         duration = media.video.duration ?? 0
         chapters = media.chapters
-        let asset = AVURLAsset(url: media.url)
+        // Un flux YouTube passe toujours par le filtre, même en automatique : il retire les doublages
+        // que YouTube glisse parmi les définitions.
+        let asset: AVURLAsset
+        if media.isStream {
+            let filter = HLSVariantFilter(original: media.url, height: 0)
+            asset = AVURLAsset(url: HLSVariantFilter.wrap(media.url))
+            asset.resourceLoader.setDelegate(filter, queue: HLSVariantFilter.queue)
+            variantFilter = filter
+        } else {
+            asset = AVURLAsset(url: media.url)
+        }
         playerItem = AVPlayerItem(asset: asset)
         // Les sous-titres sont dessinés par l'app : on coupe ceux intégrés au fichier pour éviter le doublon.
         player.appliesMediaSelectionCriteriaAutomatically = false
@@ -744,16 +754,10 @@ final class PlayerModel: ObservableObject {
         let position = player.currentTime()
         let wasPlaying = player.rate != 0
         let chosenAudio = audioChoice
-        let asset: AVURLAsset
-        if height > 0 {
-            let filter = HLSVariantFilter(original: media.url, height: height)
-            asset = AVURLAsset(url: HLSVariantFilter.wrap(media.url))
-            asset.resourceLoader.setDelegate(filter, queue: HLSVariantFilter.queue)
-            variantFilter = filter
-        } else {
-            asset = AVURLAsset(url: media.url)
-            variantFilter = nil
-        }
+        let filter = HLSVariantFilter(original: media.url, height: height)
+        let asset = AVURLAsset(url: HLSVariantFilter.wrap(media.url))
+        asset.resourceLoader.setDelegate(filter, queue: HLSVariantFilter.queue)
+        variantFilter = filter
         playerItem = AVPlayerItem(asset: asset)
         observeItem()
         player.replaceCurrentItem(with: playerItem)

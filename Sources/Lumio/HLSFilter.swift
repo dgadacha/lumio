@@ -44,17 +44,41 @@ final class HLSVariantFilter: NSObject, AVAssetResourceLoaderDelegate {
         return true
     }
 
+    // YouTube répète parfois chaque définition une fois par langue (piste d'origine, doublage
+    // automatique…) sans les déclarer comme des pistes audio. Le lecteur les croit équivalentes et
+    // passe de l'une à l'autre : la vidéo change de langue en cours de route.
+
+    /// La variante porte la piste d'origine : son étiquette, codée en base64, contient « original ».
+    private static func isOriginal(_ line: String) -> Bool {
+        guard let range = line.range(of: #"YT-EXT-XTAGS="[^"]+""#, options: .regularExpression) else { return false }
+        var tag = String(line[range].dropFirst(14).dropLast())
+        tag = tag.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while tag.count % 4 != 0 { tag += "=" }
+        guard let data = Data(base64Encoded: tag) else { return false }
+        return String(decoding: data, as: UTF8.self).contains("original")
+    }
+
     /// Ne garde que les variantes de la définition voulue, ou de la plus haute en dessous quand
-    /// elle n'existe pas. À définition égale, le H.264 passe devant : le Mac le décode sans effort.
+    /// elle n'existe pas ; `height` à 0 les garde toutes. À définition égale, le H.264 passe devant :
+    /// le Mac le décode sans effort. Les doublages répétés sont retirés dans tous les cas.
     static func filter(_ playlist: String, height: Int, base: URL) -> String {
         let lines = playlist.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .newlines) }
         func variantHeight(_ line: String) -> Int? {
             guard let range = line.range(of: #"RESOLUTION=\d+x(\d+)"#, options: .regularExpression) else { return nil }
             return Int(line[range].split(separator: "x").last ?? "")
         }
-        let heights = lines.filter { $0.hasPrefix("#EXT-X-STREAM-INF") }.compactMap(variantHeight)
-        guard let target = heights.filter({ $0 <= height }).max() ?? heights.min() else { return playlist }
-        let hasH264 = lines.contains { $0.hasPrefix("#EXT-X-STREAM-INF") && variantHeight($0) == target && $0.contains("avc1") }
+        let variants = lines.filter { $0.hasPrefix("#EXT-X-STREAM-INF") }
+        // Si une variante est marquée « origine », elle seule reste ; sinon celle sans étiquette de langue.
+        let anyOriginal = variants.contains(where: isOriginal)
+        let plain = variants.contains { !$0.contains("YT-EXT-AUDIO-CONTENT-ID") }
+        func wrongLanguage(_ line: String) -> Bool {
+            if anyOriginal { return !isOriginal(line) }
+            return plain && line.contains("YT-EXT-AUDIO-CONTENT-ID")
+        }
+        let heights = variants.compactMap(variantHeight)
+        let target: Int? = height > 0 ? (heights.filter { $0 <= height }.max() ?? heights.min()) : nil
+        if height > 0, target == nil { return playlist }
+        let hasH264 = target != nil && lines.contains { $0.hasPrefix("#EXT-X-STREAM-INF") && variantHeight($0) == target && $0.contains("avc1") && !wrongLanguage($0) }
 
         var output: [String] = []
         var index = 0
@@ -62,7 +86,7 @@ final class HLSVariantFilter: NSObject, AVAssetResourceLoaderDelegate {
             let line = lines[index]
             if line.hasPrefix("#EXT-X-STREAM-INF") {
                 let uri = index + 1 < lines.count ? lines[index + 1] : ""
-                if variantHeight(line) == target, !hasH264 || line.contains("avc1") {
+                if !wrongLanguage(line), target == nil || (variantHeight(line) == target && (!hasH264 || line.contains("avc1"))) {
                     output.append(line)
                     output.append(URL(string: uri, relativeTo: base)?.absoluteString ?? uri)
                 }

@@ -395,8 +395,11 @@ struct HomeView: View {
     /// Rangées qui ont quelque chose à montrer, dans l'ordre d'origine.
     private var available: [HomeSection] {
         var list: [HomeSection] = []
+        // En tête : ce qui a été regardé récemment, en streaming ou depuis la bibliothèque.
+        if !history.entries.isEmpty || !library.continueWatching.isEmpty {
+            list.append(HomeSection(id: "history", title: L("Reprendre la lecture")))
+        }
         if !local.inProgress.isEmpty { list.append(HomeSection(id: "local-resume", title: L("Reprendre vos films et séries"))) }
-        if !library.continueWatching.isEmpty { list.append(HomeSection(id: "continue", title: L("Reprendre la lecture"))) }
         if !watchLater.videos.isEmpty { list.append(HomeSection(id: "later", title: L("À regarder plus tard"))) }
         let subs = subscriptionShelves
         if !subs.recent.isEmpty || (subscriptions.loading && subscriptions.feed.isEmpty) {
@@ -404,7 +407,6 @@ struct HomeView: View {
         }
         if !subs.older.isEmpty { list.append(HomeSection(id: "subs-unwatched", title: L("Pas encore vues chez vos abonnements"))) }
         if !similarShelf.isEmpty { list.append(HomeSection(id: "similar", title: L("Proche de vos abonnements"))) }
-        if !history.entries.isEmpty { list.append(HomeSection(id: "history", title: L("Vus récemment en streaming"))) }
         if !library.items.isEmpty { list.append(HomeSection(id: "offline", title: L("Disponibles hors ligne"))) }
         if state.aiEnabled, !state.aiRows.isEmpty || state.aiBusy || state.aiError != nil {
             list.append(HomeSection(id: "ai", title: L("Suggestions de Claude")))
@@ -426,6 +428,16 @@ struct HomeView: View {
         return available.enumerated()
             .sorted { (rank($0.element.id, $0.offset), $0.offset) < (rank($1.element.id, $1.offset), $1.offset) }
             .map(\.element)
+    }
+
+    /// Vidéos vues récemment en streaming et téléchargements commencés, du plus récent au plus ancien.
+    /// Une vidéo présente des deux côtés n'apparaît qu'une fois, sous sa forme téléchargée.
+    private func resumeCards(_ factory: CardFactory) -> [CardData] {
+        let downloaded = library.continueWatching
+        let owned = Set(downloaded.map(\.videoID))
+        var dated: [(date: Date, card: CardData)] = downloaded.map { ($0.lastPlayedAt ?? .distantPast, factory.card($0)) }
+        dated += history.entries.filter { !owned.contains($0.video.id) }.map { ($0.date, factory.card($0.video)) }
+        return dated.sorted { $0.date > $1.date }.prefix(24).map(\.card)
     }
 
     private var seenVideos: Set<String> {
@@ -529,8 +541,6 @@ struct HomeView: View {
         switch id {
         case "local-resume":
             LocalResumeShelf()
-        case "continue":
-            Shelf(title: L("Reprendre la lecture"), cards: library.continueWatching.map(factory.card))
         case "later":
             Shelf(title: L("À regarder plus tard"), cards: watchLater.videos.map(factory.card))
         case "subs":
@@ -551,7 +561,7 @@ struct HomeView: View {
                   subtitle: L("Les dernières vidéos de chaînes qui ressemblent à celles que vous suivez"),
                   suggested: true, cards: similarShelf.map(factory.card))
         case "history":
-            Shelf(title: L("Vus récemment en streaming"), cards: history.entries.prefix(20).map { factory.card($0.video) })
+            Shelf(title: L("Reprendre la lecture"), cards: resumeCards(factory))
         case "offline":
             Shelf(title: L("Disponibles hors ligne"), cards: library.items.prefix(20).map(factory.card))
         case "ai":
