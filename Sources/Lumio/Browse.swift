@@ -398,7 +398,12 @@ struct HomeView: View {
         if !local.inProgress.isEmpty { list.append(HomeSection(id: "local-resume", title: L("Reprendre vos films et séries"))) }
         if !library.continueWatching.isEmpty { list.append(HomeSection(id: "continue", title: L("Reprendre la lecture"))) }
         if !watchLater.videos.isEmpty { list.append(HomeSection(id: "later", title: L("À regarder plus tard"))) }
-        if !subscriptions.feed.isEmpty || subscriptions.loading { list.append(HomeSection(id: "subs", title: L("Abonnements"))) }
+        let subs = subscriptionShelves
+        if !subs.recent.isEmpty || (subscriptions.loading && subscriptions.feed.isEmpty) {
+            list.append(HomeSection(id: "subs", title: L("Nouveau chez vos abonnements")))
+        }
+        if !subs.older.isEmpty { list.append(HomeSection(id: "subs-unwatched", title: L("Pas encore vues chez vos abonnements"))) }
+        if !similarShelf.isEmpty { list.append(HomeSection(id: "similar", title: L("Proche de vos abonnements"))) }
         if !history.entries.isEmpty { list.append(HomeSection(id: "history", title: L("Vus récemment en streaming"))) }
         if !library.items.isEmpty { list.append(HomeSection(id: "offline", title: L("Disponibles hors ligne"))) }
         if state.aiEnabled, !state.aiRows.isEmpty || state.aiBusy || state.aiError != nil {
@@ -409,11 +414,61 @@ struct HomeView: View {
     }
 
     /// Les mêmes, dans l'ordre choisi ; une rangée encore jamais classée garde sa place d'origine.
+    /// Les rangées tirées des abonnements, plus récentes que l'ordre enregistré, suivent « Abonnements ».
     private var ordered: [HomeSection] {
-        let rank = Dictionary(uniqueKeysWithValues: state.homeOrder.enumerated().map { ($0.element, $0.offset) })
+        let saved = Dictionary(uniqueKeysWithValues: state.homeOrder.enumerated().map { ($0.element, Double($0.offset)) })
+        let after: [String: Double] = ["subs-unwatched": 0.3, "similar": 0.6]
+        func rank(_ id: String, _ offset: Int) -> Double {
+            if let value = saved[id] { return value }
+            if let step = after[id], let subs = saved["subs"] { return subs + step }
+            return Double(10_000 + offset)
+        }
         return available.enumerated()
-            .sorted { (rank[$0.element.id] ?? 10_000 + $0.offset, $0.offset) < (rank[$1.element.id] ?? 10_000 + $1.offset, $1.offset) }
+            .sorted { (rank($0.element.id, $0.offset), $0.offset) < (rank($1.element.id, $1.offset), $1.offset) }
             .map(\.element)
+    }
+
+    private var seenVideos: Set<String> {
+        history.watched.union(history.entries.map(\.video.id))
+    }
+
+    /// Le fil des abonnements, sans ce qui a déjà été regardé : d'un côté les vidéos des deux
+    /// dernières semaines, de la plus récente à la plus ancienne ; de l'autre les plus anciennes,
+    /// une chaîne à tour de rôle pour qu'aucune ne remplisse la rangée à elle seule.
+    private var subscriptionShelves: (recent: [VideoSummary], older: [VideoSummary]) {
+        let seen = seenVideos
+        let limit = Date().timeIntervalSince1970 - 14 * 86_400
+        var recent: [VideoSummary] = []
+        var perChannel: [String: [VideoSummary]] = [:]
+        var channelOrder: [String] = []
+        for video in subscriptions.feed where !seen.contains(video.id) {
+            if let date = video.publishedAt, date >= limit {
+                recent.append(video)
+            } else {
+                let key = video.channelID ?? video.channel ?? ""
+                if perChannel[key] == nil { channelOrder.append(key) }
+                perChannel[key, default: []].append(video)
+            }
+        }
+        var older: [VideoSummary] = []
+        var round = 0
+        while older.count < 24 {
+            let batch = channelOrder.compactMap { key -> VideoSummary? in
+                guard let list = perChannel[key], round < list.count else { return nil }
+                return list[round]
+            }
+            if batch.isEmpty { break }
+            older += batch
+            round += 1
+        }
+        return (Array(recent.prefix(24)), Array(older.prefix(24)))
+    }
+
+    /// Vidéos de chaînes proches des abonnements, sans celles déjà vues ni celles des chaînes suivies depuis.
+    private var similarShelf: [VideoSummary] {
+        guard state.aiEnabled, !state.similarVideos.isEmpty else { return [] }
+        let seen = seenVideos
+        return state.similarVideos.filter { !seen.contains($0.id) && !subscriptions.isFollowing($0.channelID) }
     }
 
     var body: some View {
@@ -479,12 +534,22 @@ struct HomeView: View {
         case "later":
             Shelf(title: L("À regarder plus tard"), cards: watchLater.videos.map(factory.card))
         case "subs":
-            if !subscriptions.feed.isEmpty {
-                Shelf(title: L("Abonnements"), subtitle: L("Les dernières vidéos des chaînes que vous suivez"),
-                      cards: subscriptions.feed.prefix(24).map(factory.card))
+            let recent = subscriptionShelves.recent
+            if !recent.isEmpty {
+                Shelf(title: L("Nouveau chez vos abonnements"),
+                      subtitle: L("Les vidéos des deux dernières semaines que vous n'avez pas encore regardées"),
+                      cards: recent.map(factory.card))
             } else {
                 SkeletonShelf()
             }
+        case "subs-unwatched":
+            Shelf(title: L("Pas encore vues chez vos abonnements"),
+                  subtitle: L("Des vidéos plus anciennes des chaînes que vous suivez"),
+                  cards: subscriptionShelves.older.map(factory.card))
+        case "similar":
+            Shelf(title: L("Proche de vos abonnements"),
+                  subtitle: L("Les dernières vidéos de chaînes qui ressemblent à celles que vous suivez"),
+                  suggested: true, cards: similarShelf.map(factory.card))
         case "history":
             Shelf(title: L("Vus récemment en streaming"), cards: history.entries.prefix(20).map { factory.card($0.video) })
         case "offline":

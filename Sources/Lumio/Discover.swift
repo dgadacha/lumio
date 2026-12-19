@@ -223,8 +223,72 @@ extension AppState {
             guard !hits.isEmpty else { discoverError = L("Aucune chaîne à proposer pour l'instant."); return }
             discoverChannels = hits
             writeIdeaCache { $0.discover = .init(date: Date(), fingerprint: fingerprint, hits: hits) }
+            Task { await loadSimilarVideos(force: false) }
         } catch {
             discoverError = error.localizedDescription
+        }
+    }
+
+    // MARK: Vidéos des chaînes proches, pour l'accueil
+
+    private struct SimilarVideoCache: Codable {
+        let date: Date
+        let fingerprint: String
+        let videos: [VideoSummary]
+    }
+
+    private var similarVideoFile: URL { Paths.support.appendingPathComponent("home-similar.json") }
+
+    /// Les chaînes à découvrir déjà proposées par Claude et gardées sur le disque, moins celles suivies depuis.
+    private func similarSources() -> [ChannelHit] {
+        let followed = Set(subscriptions.channels.map(\.id))
+        let hits = discoverChannels.isEmpty ? (readIdeaCache().discover?.hits ?? []) : discoverChannels
+        return Array(hits.filter { !followed.contains($0.id) }.prefix(9))
+    }
+
+    func loadCachedSimilarVideos() {
+        guard let data = try? Data(contentsOf: similarVideoFile),
+              let cache = try? JSONDecoder().decode(SimilarVideoCache.self, from: data) else { return }
+        similarVideos = cache.videos
+    }
+
+    /// Relit les dernières vidéos des chaînes proches des abonnements. Rien n'est demandé à Claude :
+    /// les chaînes viennent de ses propositions déjà enregistrées, les vidéos de YouTube. Cache de 6 h.
+    func loadSimilarVideos(force: Bool) async {
+        let sources = similarSources()
+        guard !sources.isEmpty else {
+            if !similarVideos.isEmpty { similarVideos = [] }
+            return
+        }
+        let fingerprint = sources.map(\.id).joined(separator: ",")
+        if !force, let data = try? Data(contentsOf: similarVideoFile),
+           let cache = try? JSONDecoder().decode(SimilarVideoCache.self, from: data),
+           cache.fingerprint == fingerprint, Date().timeIntervalSince(cache.date) < 6 * 3600, !cache.videos.isEmpty {
+            if similarVideos != cache.videos { similarVideos = cache.videos }
+            return
+        }
+        guard engine.path != nil else { return }
+        var perChannel: [String: [VideoSummary]] = [:]
+        for start in stride(from: 0, to: sources.count, by: 4) {
+            await withTaskGroup(of: (String, [VideoSummary]).self) { group in
+                for hit in sources[start..<min(start + 4, sources.count)] {
+                    group.addTask {
+                        let videos = (try? await Engine.channelVideos(FollowedChannel(id: hit.id, name: hit.name), limit: 4)) ?? []
+                        return (hit.id, videos)
+                    }
+                }
+                for await (id, videos) in group { perChannel[id] = videos }
+            }
+        }
+        // Une vidéo de chaque chaîne à tour de rôle : aucune ne remplit la rangée à elle seule.
+        var mixed: [VideoSummary] = []
+        for round in 0..<4 {
+            for hit in sources { if let list = perChannel[hit.id], round < list.count { mixed.append(list[round]) } }
+        }
+        guard !mixed.isEmpty else { return }
+        similarVideos = mixed
+        if !isTestRun, let data = try? JSONEncoder().encode(SimilarVideoCache(date: Date(), fingerprint: fingerprint, videos: mixed)) {
+            try? data.write(to: similarVideoFile, options: .atomic)
         }
     }
 }

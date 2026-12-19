@@ -541,6 +541,8 @@ final class AppState: ObservableObject {
     @Published var organizing = false
     /// Chaînes à découvrir d'après les abonnements.
     @Published var discoverChannels: [ChannelHit] = []
+    /// Dernières vidéos des chaînes proches des abonnements, pour l'accueil.
+    @Published var similarVideos: [VideoSummary] = []
     @Published var discoverBusy = false
     @Published var discoverError: String?
     private let aiCacheFile = Paths.support.appendingPathComponent("suggestions.json")
@@ -587,6 +589,7 @@ final class AppState: ObservableObject {
             await autoUpdateEngineIfDue()
             // Sous le pilote de test, pas d'appel automatique : il serait facturé sur la clé de l'utilisateur.
             await subscriptions.refresh(force: false)
+            await loadSimilarVideos(force: false)
             // Sous le pilote de test, aucun appel automatique à un service qui demande une clé.
             if ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil { await refreshArtwork() }
             if ProcessInfo.processInfo.environment["LUMIO_DEBUG"] == nil {
@@ -594,7 +597,9 @@ final class AppState: ObservableObject {
             }
         }
         scheduleEngineChecks()
+        scheduleSubscriptionChecks()
         loadCachedSuggestions()
+        loadCachedSimilarVideos()
         // Une fois l'accueil, les abonnements et les suggestions relus du disque.
         if !rows.isEmpty { pickFeatured() }
         startRouteTracking()
@@ -659,6 +664,19 @@ final class AppState: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 6 * 3600 * 1_000_000_000)
                 await autoUpdateEngineIfDue()
+            }
+        }
+    }
+
+    /// Tant que l'app est ouverte, le fil des abonnements est relu toutes les heures : les pastilles
+    /// du menu apparaissent sans qu'il faille ouvrir l'onglet.
+    private func scheduleSubscriptionChecks() {
+        Task { [weak self] in
+            while true {
+                try? await Task.sleep(nanoseconds: 3600 * 1_000_000_000)
+                guard let self else { return }
+                await self.subscriptions.refresh(force: true)
+                await self.loadSimilarVideos(force: false)
             }
         }
     }
@@ -735,6 +753,7 @@ final class AppState: ObservableObject {
         let fresh = subscriptions.feed.filter { $0.publishedAt.map { now - $0 < 14 * 86400 } ?? true }
         add(fresh, base: 4) { $0.channel.map { L("Nouveau chez {0}", $0) } ?? L("Nouveau chez vos abonnements") }
         add(aiRows.flatMap(\.items), base: 2.5) { _ in L("Suggéré d'après ce que vous regardez") }
+        if aiEnabled { add(similarVideos, base: 2) { _ in L("Proche de vos abonnements") } }
         for row in rows {
             let searched = row.fromSearch
             add(row.items, base: searched ? 1.5 : 0) { _ in searched ? row.title : "" }
@@ -969,6 +988,7 @@ final class AppState: ObservableObject {
     /// Ouvre la page d'une chaîne YouTube, depuis une vidéo : la fiche ouverte se referme.
     func openChannel(id: String, name: String) {
         detail = nil
+        subscriptions.markSeen(channel: id)
         open(Category.followed(FollowedChannel(id: id, name: name)))
     }
 

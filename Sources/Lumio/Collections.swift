@@ -142,6 +142,14 @@ final class Subscriptions: ObservableObject {
     private let file = Paths.support.appendingPathComponent("subscriptions.json")
     private let feedFile = Paths.support.appendingPathComponent("subscriptions-feed.json")
     private var feedDate: Date?
+
+    /// Vidéos nouvelles par chaîne : celles du fil apparues depuis la dernière visite de la chaîne.
+    /// Le menu en tire ses pastilles, après avoir retiré celles déjà regardées.
+    @Published private(set) var fresh: [String: [String]] = [:]
+    /// Vidéos déjà connues, par chaîne. Une chaîne absente n'a pas encore de point de départ :
+    /// tout son fil est alors tenu pour connu, pour qu'un abonnement ne s'allume pas d'un coup.
+    private var known: [String: Set<String>] = [:]
+    private let knownFile = Paths.support.appendingPathComponent("subscriptions-known.json")
     /// Une demande de rechargement est arrivée pendant qu'un autre était en cours.
     private var refreshAgain = false
 
@@ -166,6 +174,57 @@ final class Subscriptions: ObservableObject {
            let decoded = try? JSONDecoder().decode([ChannelGroup].self, from: data) {
             groups = decoded
         }
+        if let data = try? Data(contentsOf: knownFile),
+           let decoded = try? JSONDecoder().decode([String: Set<String>].self, from: data) {
+            known = decoded
+        }
+        updateFresh(pruning: false)
+    }
+
+    // MARK: Nouvelles vidéos
+
+    /// Recalcule les vidéos nouvelles d'après le fil. Avec `pruning`, oublie les vidéos sorties du fil
+    /// d'une chaîne qui vient de répondre : la liste ne grossit pas sans fin.
+    private func updateFresh(pruning: Bool) {
+        let byChannel = Dictionary(grouping: feed.filter { $0.channelID != nil }, by: { $0.channelID! })
+        var result: [String: [String]] = [:]
+        var changed = false
+        for (channel, videos) in byChannel {
+            let ids = videos.map(\.id)
+            guard let seen = known[channel] else {
+                known[channel] = Set(ids)
+                changed = true
+                continue
+            }
+            let new = ids.filter { !seen.contains($0) }
+            if !new.isEmpty { result[channel] = new }
+            if pruning {
+                let kept = seen.intersection(ids)
+                if kept.count != seen.count { known[channel] = kept; changed = true }
+            }
+        }
+        if fresh != result { fresh = result }
+        if changed { saveKnown() }
+    }
+
+    private func saveKnown() {
+        guard !isTestRun, let data = try? JSONEncoder().encode(known) else { return }
+        try? data.write(to: knownFile, options: .atomic)
+    }
+
+    /// La chaîne a été ouverte : ses vidéos du fil ne sont plus nouvelles.
+    func markSeen(channel channelID: String) {
+        guard fresh[channelID] != nil else { return }
+        known[channelID, default: []].formUnion(feed.filter { $0.channelID == channelID }.map(\.id))
+        fresh[channelID] = nil
+        saveKnown()
+    }
+
+    func markAllSeen() {
+        guard !fresh.isEmpty else { return }
+        for video in feed { if let channel = video.channelID { known[channel, default: []].insert(video.id) } }
+        fresh = [:]
+        saveKnown()
     }
 
     // MARK: Catégories
@@ -253,6 +312,9 @@ final class Subscriptions: ObservableObject {
         if isFollowing(id) {
             channels.removeAll { $0.id == id }
             feed.removeAll { $0.channelID == id }
+            known[id] = nil
+            fresh[id] = nil
+            saveKnown()
             if group(of: id) != nil { move(channel: id, to: nil) }
         } else {
             channels.append(FollowedChannel(id: id, name: name))
@@ -307,6 +369,7 @@ final class Subscriptions: ObservableObject {
             .filter { current.contains($0.channelID ?? "") && seen.insert($0.id).inserted }
             .sorted { ($0.publishedAt ?? 0) > ($1.publishedAt ?? 0) }
         feedDate = Date()
+        updateFresh(pruning: true)
         if feed.isEmpty { error = firstError }
         if !isTestRun, !feed.isEmpty,
            let data = try? JSONEncoder().encode(FeedCache(date: Date(), channelIDs: channels.map(\.id), videos: feed)) {

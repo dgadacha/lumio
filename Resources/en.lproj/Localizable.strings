@@ -659,3 +659,12 @@
 "Éteinte" = "Off";
 "↑ ↓ pour choisir, Entrée pour y aller" = "↑ ↓ to choose, Return to jump there";
 "−10 s" = "−10 s";
+"Tout marquer comme vu" = "Mark all as seen";
+"Marquer comme vu" = "Mark as seen";
+"1 nouvelle vidéo" = "1 new video";
+"{0} nouvelles vidéos" = "{0} new videos";
+"Proche de vos abonnements" = "Close to your subscriptions";
+"Pas encore vues chez vos abonnements" = "Not watched yet from your subscriptions";
+"Les vidéos des deux dernières semaines que vous n'avez pas encore regardées" = "Videos from the last two weeks that you haven’t watched yet";
+"Des vidéos plus anciennes des chaînes que vous suivez" = "Older videos from the channels you follow";
+"Les dernières vidéos de chaînes qui ressemblent à celles que vous suivez" = "The latest videos from channels similar to the ones you follow";

@@ -9,6 +9,7 @@ struct Sidebar: View {
     @EnvironmentObject var downloads: DownloadManager
     @EnvironmentObject var subscriptions: Subscriptions
     @EnvironmentObject var queue: PlayQueue
+    @EnvironmentObject var history: WatchHistory
     @AppStorage("sidebarCollapsed") private var collapsed = false
     @AppStorage(TVMode.key) private var tvMode = false
     @AppStorage(RemoteControl.enabledKey) private var remoteEnabled = false
@@ -16,7 +17,18 @@ struct Sidebar: View {
     static let expandedWidth: CGFloat = 240
     static let collapsedWidth: CGFloat = 76
 
+    /// Nouvelles vidéos pas encore regardées, par chaîne suivie.
+    private var newCounts: [String: Int] {
+        guard !subscriptions.fresh.isEmpty else { return [:] }
+        let seen = history.watched.union(history.entries.map(\.video.id))
+        return subscriptions.fresh.compactMapValues { ids in
+            let count = ids.filter { !seen.contains($0) }.count
+            return count > 0 ? count : nil
+        }
+    }
+
     var body: some View {
+        let news = newCounts
         VStack(alignment: .leading, spacing: 0) {
             // Les boutons de la fenêtre (fermer, réduire, agrandir) occupent le coin.
             Color.clear.frame(height: 46)
@@ -43,7 +55,10 @@ struct Sidebar: View {
 
             VStack(spacing: 3) {
                 link(L("Accueil"), "house.fill", .home)
-                link(L("Mes abonnements"), "person.2.fill", .subscriptions)
+                link(L("Mes abonnements"), "person.2.fill", .subscriptions, badge: news.values.reduce(0, +))
+                    .contextMenu {
+                        if !news.isEmpty { Button(L("Tout marquer comme vu")) { subscriptions.markAllSeen() } }
+                    }
                 link(L("Catégories"), "square.grid.2x2.fill", .categories)
                 link(L("Films et séries"), "film.stack.fill", .local)
                 link(L("Ma bibliothèque"), "books.vertical.fill", .library)
@@ -66,7 +81,7 @@ struct Sidebar: View {
                     VStack(spacing: 2) {
                         if subscriptions.groups.isEmpty {
                             ForEach(subscriptions.channels) { channel in
-                                channelLink(channel)
+                                channelLink(channel, news: news[channel.id] ?? 0)
                             }
                         } else {
                             // Rangées par catégorie, puis les chaînes hors catégorie.
@@ -74,12 +89,12 @@ struct Sidebar: View {
                                 let members = subscriptions.channels(in: group)
                                 if !members.isEmpty {
                                     groupHeader(group.name)
-                                    ForEach(members) { channelLink($0) }
+                                    ForEach(members) { channelLink($0, news: news[$0.id] ?? 0) }
                                 }
                             }
                             if !subscriptions.ungrouped.isEmpty {
                                 groupHeader(L("Sans catégorie"))
-                                ForEach(subscriptions.ungrouped) { channelLink($0) }
+                                ForEach(subscriptions.ungrouped) { channelLink($0, news: news[$0.id] ?? 0) }
                             }
                         }
                     }
@@ -179,15 +194,17 @@ struct Sidebar: View {
         .help(collapsed ? title : "")
     }
 
-    private func channelLink(_ channel: FollowedChannel) -> some View {
-        Button { state.openChannel(id: channel.id, name: channel.name) } label: {
-            SidebarRow(title: channel.name, selected: openChannelID == channel.id, collapsed: collapsed, badge: 0) {
+    private func channelLink(_ channel: FollowedChannel, news: Int) -> some View {
+        let hint = news == 0 ? "" : news == 1 ? L("1 nouvelle vidéo") : L("{0} nouvelles vidéos", news)
+        return Button { state.openChannel(id: channel.id, name: channel.name) } label: {
+            SidebarRow(title: channel.name, selected: openChannelID == channel.id, collapsed: collapsed, badge: news) {
                 ChannelBadge(name: channel.name, channelID: channel.id, size: 24)
             }
         }
         .buttonStyle(.plain)
-        .help(collapsed ? channel.name : "")
+        .help(collapsed ? (hint.isEmpty ? channel.name : "\(channel.name) : \(hint)") : hint)
         .contextMenu {
+            if news > 0 { Button(L("Marquer comme vu")) { subscriptions.markSeen(channel: channel.id) } }
             Button(L("Se désabonner de {0}", channel.name)) { state.toggleFollow(id: channel.id, name: channel.name) }
         }
     }
@@ -216,6 +233,7 @@ private struct SidebarRow<Icon: View>: View {
                     .font(.system(size: 13.5, weight: selected ? .semibold : .medium))
                     .foregroundStyle(selected || hover ? Color.white : Theme.dim)
                     .lineLimit(1)
+                    .minimumScaleFactor(badge > 0 ? 0.85 : 1)
                 Spacer(minLength: 4)
                 if badge > 0 {
                     Text("\(badge)")
