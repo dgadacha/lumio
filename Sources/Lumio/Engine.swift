@@ -104,18 +104,26 @@ enum Engine {
         func clear() { client = nil }
     }
 
-    /// Demande la fiche complète d'une vidéo, avec un second essai par une autre voie si YouTube
-    /// réclame une vérification anti-robot.
-    private static func videoJSON(_ url: String, register: (@Sendable (Process) -> Void)?) async throws -> [String: Any] {
+    /// Demande à YouTube une réponse JSON (fiche d'une vidéo, liste, commentaires), avec un second
+    /// essai par une autre voie s'il réclame une vérification anti-robot. `base` porte les options
+    /// et l'adresse, sans `-J`.
+    static func json(_ base: [String], register: (@Sendable (Process) -> Void)? = nil) async throws -> [String: Any] {
         func attempt(_ client: String?) async throws -> ([String: Any]?, String) {
             // Sous le pilote de test, LUMIO_FORCE_BOTCHECK simule le refus de la voie habituelle.
             let environment = ProcessInfo.processInfo.environment
             if client == nil, environment["LUMIO_DEBUG"] != nil, environment["LUMIO_FORCE_BOTCHECK"] != nil {
                 return (nil, "ERROR: Sign in to confirm you’re not a bot")
             }
-            var arguments = ["-J", "--no-playlist", "--no-warnings"]
-            if let client { arguments += ["--extractor-args", "youtube:player_client=\(client)"] }
-            let result = try await run(arguments + [url], register: register)
+            var arguments = ["-J", "--no-warnings"] + base
+            if let client {
+                // Une seule option « youtube: » compte : on complète celle de l'appelant s'il en a une.
+                if let index = arguments.firstIndex(where: { $0.hasPrefix("youtube:") }) {
+                    arguments[index] += ";player_client=\(client)"
+                } else {
+                    arguments.insert(contentsOf: ["--extractor-args", "youtube:player_client=\(client)"], at: 2)
+                }
+            }
+            let result = try await run(arguments, register: register)
             return (try? JSONSerialization.jsonObject(with: result.out) as? [String: Any], result.err)
         }
         let preferred = await detour.current()
@@ -150,10 +158,7 @@ enum Engine {
     static func list(_ query: String, limit: Int) async throws -> (videos: [VideoSummary], art: ChannelArt?) {
         let isURL = query.hasPrefix("http://") || query.hasPrefix("https://")
         let target = isURL ? query : "ytsearch\(limit):\(query)"
-        let result = try await run(["--flat-playlist", "-J", "--playlist-end", "\(limit)", "--no-warnings", target])
-        guard let root = try? JSONSerialization.jsonObject(with: result.out) as? [String: Any] else {
-            throw EngineError.failed(lastError(result.err))
-        }
+        let root = try await json(["--flat-playlist", "--playlist-end", "\(limit)", target])
         let entries = (root["entries"] as? [[String: Any]]) ?? [root]
         // La liste d'une chaîne ne répète pas son nom sur chaque vidéo : on le reprend de l'en-tête.
         let listChannel = root["channel"] as? String
@@ -227,7 +232,7 @@ enum Engine {
     // MARK: Détail
 
     static func detail(for video: VideoSummary, register: (@Sendable (Process) -> Void)? = nil) async throws -> VideoDetail {
-        let root = try await videoJSON(video.url, register: register)
+        let root = try await json(["--no-playlist", video.url], register: register)
         let formats: [YTFormat] = ((root["formats"] as? [[String: Any]]) ?? []).compactMap { f in
             guard let id = f["format_id"] as? String else { return nil }
             return YTFormat(

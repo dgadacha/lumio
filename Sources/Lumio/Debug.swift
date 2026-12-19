@@ -19,6 +19,7 @@ enum DebugDriver {
     static var playerAsk: (String?) -> String = { _ in "aucun lecteur" }
     static var playerSkipNow: () -> Void = {}
     static var playerToggleMini: () -> Void = {}
+    static var playerSetQuality: (Int) -> Void = { _ in }
     static var playerTogglePlay: () -> Void = {}
     static var playerSelectSubtitle: (Int) -> Void = { _ in }
     /// Affiche les commandes de la petite fenêtre sans survol, le temps d'une capture.
@@ -155,6 +156,10 @@ enum DebugDriver {
                     log("click: fenêtre clé=\(window.isKeyWindow) app active=\(NSApp.isActive) hauteur=\(Int(window.frame.height))")
                     try? await Task.sleep(nanoseconds: 500_000_000)
                     log("click \(argument): fiche ouverte=\(state.detail != nil) lecteur=\(state.playing != nil) onglet=\(state.tab)")
+                case "quality":
+                    // quality <hauteur> : impose une définition dans le lecteur (0 = automatique).
+                    playerSetQuality(Int(argument) ?? 0)
+                    log("quality: \(argument)")
                 case "height":
                     log("height: \(videoHeight)p à \(argument)")
                 case "artoverview":

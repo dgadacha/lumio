@@ -78,7 +78,7 @@ enum Fmt {
     }
 
     /// Grand nombre abrégé à la manière de la langue en cours : « 1,2 M » ou « 1.2M ».
-    private static func compact(_ count: Int) -> String {
+    static func compact(_ count: Int) -> String {
         let n = Double(count)
         let french = Lang.isFrench
         let text: String

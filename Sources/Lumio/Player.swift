@@ -122,7 +122,7 @@ struct PlayableMedia: Identifiable, Hashable {
 }
 
 /// Panneaux qui s'ouvrent au-dessus des commandes du lecteur.
-enum PlayerPanel: Hashable { case tracks, episodes, speed, quality, ask }
+enum PlayerPanel: Hashable { case tracks, episodes, speed, quality, ask, comments }
 
 /// Piste audio d'un fichier (version originale, version française…).
 struct AudioChoice: Identifiable, Hashable {
@@ -207,6 +207,51 @@ final class PlayerModel: ObservableObject {
     @Published var askPlaceholder = L("Posez une question sur cette vidéo")
     private var askIdeasAsked = false
     private var ideasTask: Task<Void, Never>?
+
+    // Commentaires YouTube : demandés à l'ouverture du panneau, gardés par tri le temps de la lecture.
+    @Published var comments: [VideoComment] = []
+    @Published var commentsTotal: Int?
+    @Published var commentsLoading = false
+    @Published var commentsError: String?
+    @Published var commentSort: CommentSort = .top
+    private var commentsCache: [CommentSort: [VideoComment]] = [:]
+    private var commentsTask: Task<Void, Never>?
+
+    /// Identifiant YouTube de ce qui est lu, s'il y en a un : un flux, ou une vidéo téléchargée par Lumio.
+    var commentsVideoID: String? {
+        if case .local = media.source { return nil }
+        return media.video.id.count == 11 ? media.video.id : nil
+    }
+
+    func loadComments(sort: CommentSort, force: Bool = false) {
+        guard let videoID = commentsVideoID else { return }
+        if !force, sort == commentSort, commentsLoading { return }
+        commentSort = sort
+        commentsError = nil
+        if !force, let cached = commentsCache[sort] {
+            commentsTask?.cancel()
+            comments = cached
+            commentsLoading = false
+            return
+        }
+        commentsTask?.cancel()
+        commentsLoading = true
+        commentsTask = Task { [weak self] in
+            do {
+                let loaded = try await Engine.comments(videoID: videoID, sort: sort)
+                guard let self, !Task.isCancelled else { return }
+                self.commentsCache[sort] = loaded.comments
+                self.comments = loaded.comments
+                if let total = loaded.total { self.commentsTotal = total }
+                self.commentsLoading = false
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                self.comments = []
+                self.commentsError = error.localizedDescription
+                self.commentsLoading = false
+            }
+        }
+    }
 
     /// Vrai tant que le panneau propose des questions plutôt qu'une réponse.
     var askSuggesting: Bool {
@@ -333,7 +378,9 @@ final class PlayerModel: ObservableObject {
     private var statusObserver: NSKeyValueObservation?
     private var hideWork: DispatchWorkItem?
     private var subtitleTask: Task<Void, Never>?
-    private let playerItem: AVPlayerItem
+    private var playerItem: AVPlayerItem
+    /// Réduit le flux à la définition choisie dans le menu Qualité ; nil en automatique.
+    private var variantFilter: HLSVariantFilter?
 
     init(media: PlayableMedia) {
         self.media = media
@@ -372,16 +419,7 @@ final class PlayerModel: ObservableObject {
             await loadAudioChoices(asset: asset)
             await loadChapters(asset: asset)
         }
-        statusObserver = playerItem.observe(\.status) { [weak self] observed, _ in
-            guard observed.status == .failed else { return }
-            let message = observed.error?.localizedDescription ?? L("Lecture impossible")
-            DispatchQueue.main.async { self?.failed = message }
-        }
-        endObserver = NotificationCenter.default.addObserver(
-            forName: AVPlayerItem.didPlayToEndTimeNotification, object: playerItem, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reachedEnd() }
-        }
+        observeItem()
         timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
         ) { [weak self] current in
@@ -436,8 +474,9 @@ final class PlayerModel: ObservableObject {
             guard let self else { return "lecteur fermé" }
             return "fenêtres visibles=\(NSApp.windows.filter(\.isVisible).count) disponible=\(self.miniAvailable) réduit=\(self.isMini) lecture=\(self.player.rate != 0) temps=\(Int(self.time))s sous-titre=\(self.caption.count)c"
         }
+        DebugDriver.playerSetQuality = { [weak self] height in self?.set(maxHeight: height) }
         DebugDriver.playerSetPanel = { [weak self] name in
-            let panels: [String: PlayerPanel] = ["tracks": .tracks, "episodes": .episodes, "speed": .speed, "quality": .quality, "ask": .ask]
+            let panels: [String: PlayerPanel] = ["tracks": .tracks, "episodes": .episodes, "speed": .speed, "quality": .quality, "ask": .ask, "comments": .comments]
             self?.panel = panels[name]
             self?.pokeControls()
         }
@@ -681,12 +720,54 @@ final class PlayerModel: ObservableObject {
         if player.rate != 0 { player.rate = newRate }
     }
 
-    /// Plafonne la résolution d'un flux adaptatif ; 0 laisse le lecteur choisir.
+    private func observeItem() {
+        statusObserver?.invalidate()
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        statusObserver = playerItem.observe(\.status) { [weak self] observed, _ in
+            guard observed.status == .failed else { return }
+            let message = observed.error?.localizedDescription ?? L("Lecture impossible")
+            DispatchQueue.main.async { self?.failed = message }
+        }
+        endObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification, object: playerItem, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reachedEnd() }
+        }
+    }
+
+    /// Impose une définition à un flux adaptatif ; 0 laisse le lecteur choisir selon le débit.
+    /// Le lecteur ne sait que plafonner : pour tenir la définition demandée, le flux est rechargé
+    /// réduit à cette seule définition, à la position en cours.
     func set(maxHeight height: Int) {
+        guard height != maxHeight, media.isStream else { return }
         maxHeight = height
-        playerItem.preferredMaximumResolution = height > 0
-            ? CGSize(width: CGFloat(height) * 16 / 9 * 1.4, height: CGFloat(height))
-            : .zero
+        let position = player.currentTime()
+        let wasPlaying = player.rate != 0
+        let chosenAudio = audioChoice
+        let asset: AVURLAsset
+        if height > 0 {
+            let filter = HLSVariantFilter(original: media.url, height: height)
+            asset = AVURLAsset(url: HLSVariantFilter.wrap(media.url))
+            asset.resourceLoader.setDelegate(filter, queue: HLSVariantFilter.queue)
+            variantFilter = filter
+        } else {
+            asset = AVURLAsset(url: media.url)
+            variantFilter = nil
+        }
+        playerItem = AVPlayerItem(asset: asset)
+        observeItem()
+        player.replaceCurrentItem(with: playerItem)
+        if position.seconds.isFinite, position.seconds > 0 {
+            player.seek(to: position, toleranceBefore: CMTime(seconds: 1, preferredTimescale: 600), toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600))
+        }
+        if wasPlaying { player.rate = rate }
+        let item = playerItem
+        Task {
+            if let group = try? await asset.loadMediaSelectionGroup(for: .legible) { item.select(nil, in: group) }
+            await loadAudioChoices(asset: asset)
+            // Un doublage choisi à la main reste choisi après le changement de définition.
+            if let chosenAudio, chosenAudio != audioChoice { select(audio: chosenAudio, remember: false) }
+        }
     }
 
     func select(subtitle track: PlayerSubtitle?, remember: Bool = true) {
@@ -913,6 +994,7 @@ final class PlayerModel: ObservableObject {
         subtitleTask?.cancel()
         askTask?.cancel()
         ideasTask?.cancel()
+        commentsTask?.cancel()
         countdownTask?.cancel()
         previewTask?.cancel()
         miniPanel?.close()
@@ -1113,11 +1195,21 @@ struct PlayerView: View {
                     .animation(.easeOut(duration: 0.18), value: model.flash)
 
                 if let panel = model.panel {
-                    panelView(panel)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                        .padding(.trailing, 22)
-                        .padding(.bottom, 92)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    if panel == .comments {
+                        // Les commentaires occupent une colonne sur toute la hauteur, à droite de l'image.
+                        panelView(panel)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                            .padding(.trailing, 22)
+                            .padding(.top, 80)
+                            .padding(.bottom, 92)
+                            .transition(.opacity.combined(with: .move(edge: .trailing)))
+                    } else {
+                        panelView(panel)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                            .padding(.trailing, 22)
+                            .padding(.bottom, 92)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
                 }
 
                 if let skipped = model.skipped, model.nextCountdown == nil, model.panel == nil, model.failed == nil {
@@ -1372,6 +1464,10 @@ struct PlayerView: View {
                         if state.aiEnabled, model.askSource != nil {
                             panelButton(.ask, "sparkles", help: L("Poser une question à la vidéo"))
                         }
+                        if model.commentsVideoID != nil {
+                            panelButton(.comments, model.panel == .comments ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right",
+                                        help: L("Commentaires"))
+                        }
                         if model.miniAvailable {
                             playerButton("pip.enter", size: 21) { model.toggleMini() }
                                 .help(L("Lecteur réduit"))
@@ -1435,6 +1531,7 @@ struct PlayerView: View {
             case .speed: speedPanel
             case .quality: qualityPanel
             case .ask: AskPanel(model: model)
+            case .comments: CommentsPanel(model: model)
             }
         }
         .background(Color(white: 0.14).opacity(0.97))
@@ -1481,7 +1578,7 @@ struct PlayerView: View {
     private var qualityPanel: some View {
         PanelColumn(title: L("Qualité")) {
             ForEach([0, 1080, 720, 480, 360], id: \.self) { height in
-                PanelRow(label: height == 0 ? L("Automatique") : L("{0}p au plus", height), selected: model.maxHeight == height) {
+                PanelRow(label: height == 0 ? L("Automatique") : "\(height)p", selected: model.maxHeight == height) {
                     model.set(maxHeight: height)
                 }
             }
