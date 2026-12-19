@@ -76,7 +76,67 @@ enum Engine {
     static func lastError(_ stderr: String) -> String {
         let lines = stderr.split(separator: "\n").map(String.init)
         let error = lines.last { $0.hasPrefix("ERROR:") } ?? lines.last ?? L("Erreur inconnue")
+        if isBotCheck(error) {
+            return L("YouTube demande une vérification anti-robot et refuse cette vidéo pour l'instant. Réessayez dans quelques minutes.")
+        }
         return error.replacingOccurrences(of: "ERROR: ", with: "")
+    }
+
+    /// YouTube refuse en demandant de prouver qu'on n'est pas un robot : cela arrive par périodes,
+    /// quand trop de demandes sont parties de la même connexion.
+    static func isBotCheck(_ stderr: String) -> Bool {
+        stderr.contains("not a bot") || stderr.contains("HTTP Error 429")
+    }
+
+    /// Autres façons de demander une vidéo à YouTube, essayées dans l'ordre quand la voie habituelle
+    /// est refusée pour vérification anti-robot. La première garde toutes les définitions ; la
+    /// seconde, plus pauvre, permet au moins de lire.
+    private static let fallbackClients = ["web_embedded", "android_vr"]
+    /// Tant que YouTube refuse la voie habituelle, on commence par celle qui a marché : insister
+    /// prolonge le refus.
+    private static let detour = Detour()
+
+    private actor Detour {
+        private var client: String?
+        private var until = Date.distantPast
+        func current() -> String? { Date() < until ? client : nil }
+        func remember(_ client: String) { self.client = client; until = Date().addingTimeInterval(30 * 60) }
+        func clear() { client = nil }
+    }
+
+    /// Demande la fiche complète d'une vidéo, avec un second essai par une autre voie si YouTube
+    /// réclame une vérification anti-robot.
+    private static func videoJSON(_ url: String, register: (@Sendable (Process) -> Void)?) async throws -> [String: Any] {
+        func attempt(_ client: String?) async throws -> ([String: Any]?, String) {
+            // Sous le pilote de test, LUMIO_FORCE_BOTCHECK simule le refus de la voie habituelle.
+            let environment = ProcessInfo.processInfo.environment
+            if client == nil, environment["LUMIO_DEBUG"] != nil, environment["LUMIO_FORCE_BOTCHECK"] != nil {
+                return (nil, "ERROR: Sign in to confirm you’re not a bot")
+            }
+            var arguments = ["-J", "--no-playlist", "--no-warnings"]
+            if let client { arguments += ["--extractor-args", "youtube:player_client=\(client)"] }
+            let result = try await run(arguments + [url], register: register)
+            return (try? JSONSerialization.jsonObject(with: result.out) as? [String: Any], result.err)
+        }
+        let preferred = await detour.current()
+        var (root, stderr) = try await attempt(preferred)
+        if let root { return root }
+        if preferred != nil {
+            // Le détour ne marche plus : on revient à la voie habituelle.
+            await detour.clear()
+            (root, stderr) = try await attempt(nil)
+            if let root { return root }
+        }
+        guard isBotCheck(stderr) else { throw EngineError.failed(lastError(stderr)) }
+        for client in fallbackClients where client != preferred {
+            try Task.checkCancellation()
+            let (other, _) = try await attempt(client)
+            if let other {
+                await detour.remember(client)
+                return other
+            }
+        }
+        throw EngineError.failed(lastError(stderr))
     }
 
     // MARK: Recherche
@@ -167,10 +227,7 @@ enum Engine {
     // MARK: Détail
 
     static func detail(for video: VideoSummary, register: (@Sendable (Process) -> Void)? = nil) async throws -> VideoDetail {
-        let result = try await run(["-J", "--no-playlist", "--no-warnings", video.url], register: register)
-        guard let root = try? JSONSerialization.jsonObject(with: result.out) as? [String: Any] else {
-            throw EngineError.failed(lastError(result.err))
-        }
+        let root = try await videoJSON(video.url, register: register)
         let formats: [YTFormat] = ((root["formats"] as? [[String: Any]]) ?? []).compactMap { f in
             guard let id = f["format_id"] as? String else { return nil }
             return YTFormat(

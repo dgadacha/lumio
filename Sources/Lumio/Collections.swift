@@ -324,7 +324,8 @@ final class Subscriptions: ObservableObject {
         Task { await refresh(force: true) }
     }
 
-    /// Recharge les dernières vidéos de chaque chaîne suivie, quatre chaînes de front.
+    /// Recharge les dernières vidéos de chaque chaîne suivie, deux chaînes de front : une rafale
+    /// fait passer Lumio pour un robot aux yeux de YouTube.
     /// Sans `force`, ne fait rien si le fil a moins d'une heure.
     func refresh(force: Bool) async {
         guard !loading else {
@@ -348,9 +349,9 @@ final class Subscriptions: ObservableObject {
         let followed = channels
         var collected: [VideoSummary] = []
         var firstError: String?
-        for start in stride(from: 0, to: followed.count, by: 4) {
+        for start in stride(from: 0, to: followed.count, by: 2) {
             await withTaskGroup(of: ([VideoSummary], String?).self) { group in
-                for channel in followed[start..<min(start + 4, followed.count)] {
+                for channel in followed[start..<min(start + 2, followed.count)] {
                     group.addTask {
                         do { return (try await Engine.channelVideos(channel, limit: 8), nil) }
                         catch { return ([], error.localizedDescription) }

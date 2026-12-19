@@ -668,12 +668,12 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// Tant que l'app est ouverte, le fil des abonnements est relu toutes les heures : les pastilles
+    /// Tant que l'app est ouverte, le fil des abonnements est relu toutes les deux heures : les pastilles
     /// du menu apparaissent sans qu'il faille ouvrir l'onglet.
     private func scheduleSubscriptionChecks() {
         Task { [weak self] in
             while true {
-                try? await Task.sleep(nanoseconds: 3600 * 1_000_000_000)
+                try? await Task.sleep(nanoseconds: 2 * 3600 * 1_000_000_000)
                 guard let self else { return }
                 await self.subscriptions.refresh(force: true)
                 await self.loadSimilarVideos(force: false)

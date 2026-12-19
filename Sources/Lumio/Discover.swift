@@ -27,7 +27,7 @@ extension Engine {
         // Un résultat vide sans erreur est une vraie réponse, on ne redemande pas.
         for _ in 0..<2 {
             guard let result = try? await run(["--flat-playlist", "-J", "--playlist-end", "\(limit)", "--no-warnings", url]) else { continue }
-            if result.err.contains("not a bot") || result.err.contains("HTTP Error 429") { throw Throttled() }
+            if Engine.isBotCheck(result.err) { throw Throttled() }
             guard let root = try? JSONSerialization.jsonObject(with: result.out) as? [String: Any] else { continue }
             let hits = ((root["entries"] as? [[String: Any]]) ?? []).compactMap { entry -> ChannelHit? in
                 guard let id = entry["id"] as? String, id.hasPrefix("UC"),
@@ -269,9 +269,10 @@ extension AppState {
         }
         guard engine.path != nil else { return }
         var perChannel: [String: [VideoSummary]] = [:]
-        for start in stride(from: 0, to: sources.count, by: 4) {
+        // Deux chaînes de front : une rafale fait passer Lumio pour un robot aux yeux de YouTube.
+        for start in stride(from: 0, to: sources.count, by: 2) {
             await withTaskGroup(of: (String, [VideoSummary]).self) { group in
-                for hit in sources[start..<min(start + 4, sources.count)] {
+                for hit in sources[start..<min(start + 2, sources.count)] {
                     group.addTask {
                         let videos = (try? await Engine.channelVideos(FollowedChannel(id: hit.id, name: hit.name), limit: 4)) ?? []
                         return (hit.id, videos)
