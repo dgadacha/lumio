@@ -82,7 +82,7 @@ enum DebugDriver {
                 case "closedetail":
                     state.detail = nil
                 case "download":
-                    // download <hauteur max> <codec> <sous-titres séparés par des virgules>
+                    // download <hauteur max> <codec> <sous-titres séparés par des virgules, ou -> <début-fin en secondes>
                     guard let video = state.detail ?? state.results.first else { log("download: pas de vidéo"); continue }
                     do {
                         let detail = try await state.loadDetail(video)
@@ -102,6 +102,11 @@ enum DebugDriver {
                                     options.subtitles.insert(track)
                                 }
                             }
+                        }
+                        // 4e champ « début-fin » en secondes : ne télécharge que ce passage.
+                        if fields.count > 3 {
+                            let bounds = fields[3].split(separator: "-").compactMap { Double($0) }
+                            if bounds.count == 2, bounds[1] > bounds[0] { options.clip = bounds[0]...bounds[1] }
                         }
                         log("formats: hauteurs=\(detail.heights) sous-titres=\(detail.subtitles.map(\.code)) auto=\(detail.autoSubtitles.count) langues audio=\(detail.audioLanguages)")
                         log("download: \(options.qualityLabel) subs=\(options.subtitles.map(\.id)) args=\(options.arguments().joined(separator: " "))")

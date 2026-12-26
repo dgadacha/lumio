@@ -58,6 +58,13 @@ enum Fmt {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
     }
 
+    /// Comme `duration`, mais zéro donne « 0:00 » : sert à écrire le début d'un passage.
+    static func clock(_ seconds: Double) -> String {
+        let s = max(0, Int(seconds.rounded()))
+        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
+    }
+
     static func longDuration(_ seconds: Double?) -> String {
         guard let seconds, seconds.isFinite, seconds > 0 else { return "" }
         let s = Int(seconds.rounded())

@@ -14,6 +14,17 @@ struct DetailOverlay: View {
     @State private var detail: VideoDetail?
     @State private var error: String?
     @State private var options = DownloadOptions()
+    /// Téléchargement d'un passage : les deux bornes telles que saisies (« 1:20 », « 83 »…).
+    @State private var clipOn = Self.testClip != nil
+    @State private var clipStart = Self.testClip?.first ?? "0:00"
+    @State private var clipEnd = Self.testClip?.last ?? ""
+    /// Sous le pilote de test, LUMIO_DEBUG_CLIP=« début-fin » ouvre la fiche avec ce passage saisi.
+    private static let testClip: [String]? = {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["LUMIO_DEBUG"] != nil, let raw = environment["LUMIO_DEBUG_CLIP"] else { return nil }
+        let parts = raw.split(separator: "-").map(String.init)
+        return parts.count == 2 ? parts : nil
+    }()
     @State private var expanded = false
     @State private var showAllAuto = false
     @State private var subtitleFilter = ""
@@ -280,10 +291,15 @@ struct DetailOverlay: View {
                 }
             }
 
-            subtitleSection(detail)
+            clipSection(detail)
+
+            if !clipOn { subtitleSection(detail) }
 
             section(L("Options")) {
                 VStack(alignment: .leading, spacing: 9) {
+                    if clipOn {
+                        Toggle(L("Intégrer la miniature et les métadonnées"), isOn: $options.embedMetadata)
+                    } else {
                     if options.kind == .video, !options.subtitles.isEmpty {
                         Toggle(L("Intégrer aussi les sous-titres dans le fichier vidéo"), isOn: $options.embedSubtitles)
                     }
@@ -292,6 +308,7 @@ struct DetailOverlay: View {
                         Toggle(L("Conserver les {0} chapitres", detail.chapterCount), isOn: $options.embedChapters)
                     }
                     Toggle(L("Retirer les segments sponsorisés (SponsorBlock)"), isOn: $options.removeSponsors)
+                    }
                 }
                 .toggleStyle(.checkbox)
                 .font(.system(size: 13))
@@ -356,12 +373,67 @@ struct DetailOverlay: View {
         }
     }
 
+    /// Le passage saisi, s'il est valable pour cette vidéo.
+    private func clipRange(_ detail: VideoDetail) -> ClosedRange<Double>? {
+        guard let start = DownloadOptions.seconds(from: clipStart), let end = DownloadOptions.seconds(from: clipEnd),
+              end - start >= 1 else { return nil }
+        if let duration = detail.summary.duration, duration > 0, end > duration + 0.5 { return nil }
+        return start...end
+    }
+
+    /// Les options telles qu'elles partiront : le passage n'y figure que s'il est demandé et valable.
+    private func chosen(_ detail: VideoDetail) -> DownloadOptions {
+        var result = options
+        result.clip = clipOn ? clipRange(detail) : nil
+        return result
+    }
+
+    private func clipSection(_ detail: VideoDetail) -> some View {
+        let range = clipRange(detail)
+        let note: String? = !clipOn ? nil
+            : range.map { L("Passage de {0}, téléchargé sans sous-titres ni chapitres. La coupe à la seconde près demande un réencodage, plus long qu'un téléchargement simple.", Fmt.clock($0.upperBound - $0.lowerBound)) }
+            ?? L("Indiquez un début et une fin dans la vidéo, par exemple 1:20 et 2:45 (durée : {0}).", Fmt.duration(detail.summary.duration))
+        return section(L("Passage"), note: note) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Chip(label: L("Vidéo entière"), selected: !clipOn) { clipOn = false }
+                    Chip(label: L("Un passage"), selected: clipOn) {
+                        if clipEnd.isEmpty { clipEnd = Fmt.clock(detail.summary.duration ?? 0) }
+                        clipOn = true
+                    }
+                }
+                if clipOn {
+                    HStack(spacing: 10) {
+                        clipField(L("Début"), text: $clipStart)
+                        Text("→").foregroundStyle(Theme.dim)
+                        clipField(L("Fin"), text: $clipEnd)
+                    }
+                }
+            }
+        }
+    }
+
+    private func clipField(_ label: String, text: Binding<String>) -> some View {
+        HStack(spacing: 8) {
+            Text(label).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+            TextField("0:00", text: text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13).monospacedDigit())
+                .multilineTextAlignment(.center)
+                .frame(width: 78, height: 30)
+                .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6)
+                    .stroke(DownloadOptions.seconds(from: text.wrappedValue) == nil ? Theme.accent : Color.white.opacity(0.25)))
+        }
+    }
+
     private func footer(_ detail: VideoDetail) -> some View {
-        HStack(spacing: 16) {
+        let options = chosen(detail)
+        return HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(options.subtitles.isEmpty ? options.qualityLabel : L("{0} · {1} sous-titre(s)", options.qualityLabel, options.subtitles.count))
+                Text([options.subtitles.isEmpty || options.clip != nil ? options.qualityLabel : L("{0} · {1} sous-titre(s)", options.qualityLabel, options.subtitles.count), options.clipLabel].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 14, weight: .bold))
-                let size = Fmt.bytes(detail.estimatedSize(options))
+                let size = Fmt.bytes(detail.estimatedDownload(options))
                 Text(size.isEmpty ? L("Taille inconnue avant téléchargement") : L("Environ {0}", size))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.dim)
@@ -376,7 +448,8 @@ struct DetailOverlay: View {
                     Label(library.item(forVideo: video.id) == nil ? L("Télécharger") : L("Télécharger à nouveau"), systemImage: "arrow.down.to.line")
                 }
                 .buttonStyle(PrimaryButtonStyle(fill: Theme.accent, text: .white))
-                .disabled(state.engine.path == nil)
+                .disabled(state.engine.path == nil || (clipOn && options.clip == nil))
+                .opacity(clipOn && options.clip == nil ? 0.4 : 1)
             }
         }
         .padding(16)

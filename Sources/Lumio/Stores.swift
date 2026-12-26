@@ -28,8 +28,14 @@ final class Library: ObservableObject {
         save()
     }
 
+    /// La vidéo entière, si elle a été téléchargée : un simple passage ne la remplace pas.
     func item(forVideo id: String) -> LibraryItem? {
-        items.first { $0.videoID == id }
+        items.first { $0.videoID == id && $0.clip == nil }
+    }
+
+    /// L'élément produit par un téléchargement, passage compris.
+    func item(inFolder path: String) -> LibraryItem? {
+        items.first { $0.folder == path }
     }
 
     func updatePosition(_ id: UUID, position: Double) {
@@ -255,7 +261,7 @@ final class DownloadManager: ObservableObject {
             video: detail.summary,
             summaryText: detail.description,
             options: options,
-            expectedBytes: detail.estimatedSize(options)
+            expectedBytes: detail.estimatedDownload(options)
         )
         jobs.insert(job, at: 0)
         pump()
@@ -401,9 +407,9 @@ final class DownloadManager: ObservableObject {
         return LibraryItem(
             id: UUID(),
             videoID: job.video.id,
-            title: job.video.title,
+            title: job.options.clipLabel.map { "\(job.video.title) (\($0))" } ?? job.video.title,
             channel: job.video.channel,
-            duration: job.video.duration,
+            duration: job.options.clip.map { $0.upperBound - $0.lowerBound } ?? job.video.duration,
             summaryText: String(job.summaryText.prefix(600)),
             folder: job.folder.path,
             mediaFile: media.lastPathComponent,
@@ -413,7 +419,8 @@ final class DownloadManager: ObservableObject {
             quality: job.options.qualityLabel,
             size: size,
             addedAt: Date(),
-            playable: playable
+            playable: playable,
+            clip: job.options.clipLabel
         )
     }
 }

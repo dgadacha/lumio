@@ -213,6 +213,13 @@ struct VideoDetail {
         guard let videoSize = video?.size else { return nil }
         return videoSize + (audio?.size ?? 0)
     }
+
+    /// Taille estimée, ramenée à la part de la vidéo que couvre le passage choisi.
+    func estimatedDownload(_ options: DownloadOptions) -> Int64? {
+        guard let full = estimatedSize(options) else { return nil }
+        guard let clip = options.clip, let duration = summary.duration, duration > 0 else { return full }
+        return Int64(Double(full) * min(1, (clip.upperBound - clip.lowerBound) / duration))
+    }
 }
 
 // MARK: - Options de téléchargement
@@ -252,9 +259,16 @@ struct DownloadOptions: Hashable {
     var embedMetadata = true
     var embedChapters = true
     var removeSponsors = false
+    /// Passage à télécharger, en secondes depuis le début ; nil pour la vidéo entière.
+    var clip: ClosedRange<Double>? = nil
 
     var qualityLabel: String {
         kind == .audio ? "Audio \(audioFormat.label)" : "\(height)p \(codec.label)"
+    }
+
+    /// « 1:20 – 2:45 » pour un passage, nil pour la vidéo entière.
+    var clipLabel: String? {
+        clip.map { "\(Fmt.clock($0.lowerBound)) – \(Fmt.clock($0.upperBound))" }
     }
 
     /// Arguments yt-dlp correspondant à ces choix.
@@ -278,7 +292,14 @@ struct DownloadOptions: Hashable {
             let prefer = audioFormat == .m4a ? "ba[ext=m4a]\(language)/" : ""
             args += ["-f", "\(prefer)ba\(language)/ba/b", "-x", "--audio-format", audioFormat.rawValue, "--audio-quality", "0"]
         }
-        if !subtitles.isEmpty {
+        if let clip {
+            // Coupe exacte à la seconde demandée : sans images clés forcées, le passage commencerait
+            // à l'image clé précédente, parfois plusieurs secondes trop tôt.
+            args += ["--download-sections", "*\(Self.stamp(clip.lowerBound))-\(Self.stamp(clip.upperBound))", "--force-keyframes-at-cuts"]
+        }
+        // Sous-titres, chapitres et retrait des sponsors portent sur la vidéo entière : leurs temps
+        // ne correspondraient plus à un passage.
+        if clip == nil, !subtitles.isEmpty {
             let embed = embedSubtitles && kind == .video
             // --write-subs est aussi requis à l'intégration : sans lui, yt-dlp efface les .vtt
             // une fois intégrés, alors que le lecteur de l'app lit ces fichiers.
@@ -289,9 +310,28 @@ struct DownloadOptions: Hashable {
             if embed { args.append("--embed-subs") }
         }
         if embedMetadata { args += ["--embed-metadata", "--embed-thumbnail"] }
-        if embedChapters { args.append("--embed-chapters") }
-        if removeSponsors { args += ["--sponsorblock-remove", "sponsor,selfpromo"] }
+        if clip == nil {
+            if embedChapters { args.append("--embed-chapters") }
+            if removeSponsors { args += ["--sponsorblock-remove", "sponsor,selfpromo"] }
+        }
         return args
+    }
+
+    private static func stamp(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded())
+        return String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+    }
+
+    /// Lit « 83 », « 1:23 » ou « 1:02:03 » ; nil si ce n'est pas un temps.
+    static func seconds(from text: String) -> Double? {
+        let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ":", omittingEmptySubsequences: false)
+        guard (1...3).contains(parts.count) else { return nil }
+        var total = 0.0
+        for part in parts {
+            guard let value = Double(part.replacingOccurrences(of: ",", with: ".")), value >= 0 else { return nil }
+            total = total * 60 + value
+        }
+        return total
     }
 }
 
@@ -323,6 +363,8 @@ struct LibraryItem: Codable, Identifiable, Hashable {
     var lastPlayedAt: Date?
     /// Vrai une fois la vidéo vue jusqu'au bout. Optionnel : absent des bibliothèques plus anciennes.
     var watched: Bool? = nil
+    /// Passage téléchargé (« 1:20 – 2:45 ») quand ce n'est pas la vidéo entière. Absent sinon.
+    var clip: String? = nil
 
     var folderURL: URL { URL(fileURLWithPath: folder, isDirectory: true) }
     var mediaURL: URL { folderURL.appendingPathComponent(mediaFile) }

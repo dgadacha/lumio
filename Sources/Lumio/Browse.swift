@@ -995,7 +995,7 @@ struct DownloadRow: View {
 
             VStack(alignment: .leading, spacing: 7) {
                 Text(job.video.title).font(.system(size: 14.5, weight: .semibold)).lineLimit(1)
-                Text([job.video.channel, job.options.qualityLabel, Fmt.bytes(job.expectedBytes)]
+                Text([job.video.channel, job.options.qualityLabel, job.options.clipLabel, Fmt.bytes(job.expectedBytes)]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.dim)
@@ -1016,7 +1016,7 @@ struct DownloadRow: View {
 
             if job.isActive {
                 IconButton(symbol: "xmark") { downloads.cancel(job) }
-            } else if job.state == .done, let item = library.item(forVideo: job.video.id) {
+            } else if job.state == .done, let item = library.item(inFolder: job.folder.path) {
                 Button { state.play(item) } label: { Label(L("Lire"), systemImage: "play.fill") }
                     .buttonStyle(PrimaryButtonStyle())
             }

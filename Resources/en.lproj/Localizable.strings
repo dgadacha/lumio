@@ -676,3 +676,9 @@
 "Aucun commentaire sur cette vidéo." = "No comments on this video.";
 "Épinglé" = "Pinned";
 "Aimé par l'auteur de la vidéo" = "Liked by the video’s author";
+"Passage" = "Clip";
+"Vidéo entière" = "Whole video";
+"Un passage" = "A clip";
+"Fin" = "End";
+"Passage de {0}, téléchargé sans sous-titres ni chapitres. La coupe à la seconde près demande un réencodage, plus long qu'un téléchargement simple." = "A clip of {0}, downloaded without subtitles or chapters. Cutting to the exact second needs re-encoding, which takes longer than a plain download.";
+"Indiquez un début et une fin dans la vidéo, par exemple 1:20 et 2:45 (durée : {0})." = "Enter a start and an end within the video, for example 1:20 and 2:45 (length: {0}).";
