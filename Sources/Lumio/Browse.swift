@@ -1017,11 +1017,18 @@ struct DownloadRow: View {
             if job.isActive {
                 IconButton(symbol: "xmark") { downloads.cancel(job) }
             } else if job.state == .done, let item = library.item(inFolder: job.folder.path) {
+                IconButton(symbol: "folder") { NSWorkspace.shared.activateFileViewerSelecting([item.mediaURL]) }
+                    .help(L("Afficher dans le Finder"))
                 Button { state.play(item) } label: { Label(L("Lire"), systemImage: "play.fill") }
                     .buttonStyle(PrimaryButtonStyle())
             }
         }
         .padding(12)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
+        .contextMenu {
+            if job.state == .done, let item = library.item(inFolder: job.folder.path) {
+                Button(L("Afficher dans le Finder")) { NSWorkspace.shared.activateFileViewerSelecting([item.mediaURL]) }
+            }
+        }
     }
 }
